@@ -40,6 +40,7 @@ struct Settings: Equatable {
     var heatStop = 35
     var interval = 30
     var fullCharge = false, disabled = false
+    var lowPower = -1        // one-shot Low Power Mode request for the daemon: -1 none, 0 off, 1 on
     var heatResume: Int { heatStop - 3 }
 
     init() {}
@@ -51,6 +52,7 @@ struct Settings: Equatable {
         interval = i("interval", 30)
         fullCharge = i("full_charge", 0) != 0
         disabled = i("disabled", 0) != 0
+        lowPower = [0, 1].contains(i("low_power", -1)) ? i("low_power", -1) : -1
     }
 
     var fileText: String {
@@ -64,7 +66,7 @@ struct Settings: Equatable {
         interval=\(interval)
         full_charge=\(fullCharge ? 1 : 0)
         disabled=\(disabled ? 1 : 0)
-
+        \(lowPower >= 0 ? "low_power=\(lowPower)\n" : "")
         """
     }
 }
@@ -597,6 +599,7 @@ final class Model: ObservableObject {
     @Published var powerNow: PowerNow?
     @Published var samples: [PowerSample] = []
     @Published var devices: [ChargedDevice] = []
+    @Published var lowPowerMode = false     // macOS Low Power Mode is active right now
     var editing = false
     private let live: Bool
     private var monitor: DeviceMonitor?
@@ -612,6 +615,9 @@ final class Model: ObservableObject {
         samples = PowerLog.load()          // read-only in --preview; recording needs live
         refresh()
         guard live else { return }
+        NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
+        }
         timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
         }
@@ -619,6 +625,7 @@ final class Model: ObservableObject {
 
     func refresh() {
         status = readKeyValues(statusPath)
+        if live { lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
         readBattery()
         readDevices()
         if !editing && Date().timeIntervalSince(lastSave) > 4 {
@@ -774,6 +781,17 @@ final class Model: ObservableObject {
         }
     }
 
+    /// Low Power Mode as shown on the switch: a request just sent wins over the current state for a few
+    /// seconds, until the daemon has applied it (if it never does, the switch falls back to the truth).
+    var lowPowerShown: Bool {
+        settings.lowPower >= 0 && Date().timeIntervalSince(lastSave) < 6 ? settings.lowPower == 1 : lowPowerMode
+    }
+
+    func setLowPower(_ on: Bool) {
+        settings.lowPower = on ? 1 : 0
+        save()
+    }
+
     func save() {
         var s = settings
         s.upper = min(max(s.upper, 20), 99)
@@ -808,9 +826,10 @@ final class Model: ObservableObject {
         case "heat":
             percent = 67; power = .idle; amps = 0
             s["mode"] = "heat_protection"; s["macos_limit"] = "67"; s["target_limit"] = "67"; s["temperature"] = "35.8"
-        case "battery":
-            percent = 71; power = .battery; amps = -1400; timeToEmpty = 205
+        case "battery", "lowpower":
+            percent = 71; power = .battery; amps = -1400; timeToEmpty = name == "lowpower" ? 262 : 205
             s["mode"] = "sailing"; s["macos_limit"] = "72"; s["target_limit"] = "72"
+            lowPowerMode = name == "lowpower"
         default:
             percent = 74; power = .idle; amps = 0
             s["mode"] = "sailing"; s["macos_limit"] = "74"; s["target_limit"] = "74"
@@ -1031,6 +1050,26 @@ struct MainPage: View {
             }
             .padding(10)
             .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+
+            // Low Power Mode, offered only on battery
+            if m.power == .battery {
+                let on = m.lowPowerShown
+                HStack(spacing: 10) {
+                    Image(systemName: "battery.25percent")
+                        .font(.title3).foregroundStyle(on ? Color.yellow : Color.secondary).frame(width: 26)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(L("Low Power Mode")).font(.callout.weight(.semibold))
+                        Text(on ? L("On whenever the Mac runs on battery") : L("Uses less energy, may slow the Mac a little"))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Toggle("", isOn: Binding(get: { m.lowPowerShown }, set: { m.setLowPower($0) }))
+                        .labelsHidden().toggleStyle(AppSwitchStyle()).controlSize(.small).tint(.yellow)
+                }
+                .padding(10)
+                .background((on ? Color.yellow : Color.primary).opacity(on ? 0.14 : 0.05), in: RoundedRectangle(cornerRadius: 10))
+                .disabled(!m.daemonAlive)
+            }
 
             if !m.daemonAlive {
                 Label(L("Background service is not responding. Protection may be off."), systemImage: "exclamationmark.triangle.fill")
@@ -1570,10 +1609,23 @@ struct MenuBarLabel: View {
 
     var body: some View {
         HStack(spacing: 3) {
-            if showIcon || text.isEmpty { Image(systemName: m.icon) }
+            if showIcon || text.isEmpty {
+                if m.lowPowerMode, let img = coloredSymbol(m.icon, .systemYellow) { Image(nsImage: img) }
+                else { Image(systemName: m.icon) }
+            }
             if !text.isEmpty { Text(text).monospacedDigit() }
         }
     }
+}
+
+/// A non-template SF Symbol, so the menu bar draws it in color (Low Power Mode is yellow, as in macOS).
+func coloredSymbol(_ name: String, _ color: NSColor) -> NSImage? {
+    let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+        .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
+    guard let img = NSImage(systemSymbolName: name, accessibilityDescription: L("Low Power Mode"))?
+        .withSymbolConfiguration(config) else { return nil }
+    img.isTemplate = false
+    return img
 }
 
 // MARK: - Setup guide
@@ -1654,7 +1706,7 @@ struct ChargeSurfApp: App {
     @StateObject private var m = Model(live: !CommandLine.arguments.contains("--preview"))
 
     init() {
-        // --preview out.png [--page main|power|devices|settings|onboarding|menubar] [--dark] [--demo sailing|charging|heat|battery]: render to PNG and exit.
+        // --preview out.png [--page main|power|devices|settings|onboarding|menubar] [--dark] [--demo sailing|charging|heat|battery|lowpower]: render to PNG and exit.
         let args = CommandLine.arguments
         // --notify-test: ask for permission if needed and show a sample "fully charged" notification.
         if args.contains("--notify-test") {

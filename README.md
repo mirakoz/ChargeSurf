@@ -22,6 +22,7 @@
 - **Heat protection:** when the hottest battery sensor reaches **35 °C** (configurable), charging is paused at the current percentage; it resumes at **32 °C**.
 - **Top up to 100%:** removes the limit for a trip and turns itself off at 100%. From there it sails: plugged in, the battery is held, not drained, until it comes down below the lower limit.
 - **Disable:** hands charging back to macOS defaults.
+- **Low Power Mode switch:** while the Mac runs on battery, the panel shows a switch for macOS Low Power Mode. It sets Low Power Mode for the battery power profile (the same setting as System Settings > Battery > Low Power Mode, "Only on Battery"), so it stays on for later battery sessions until you turn it off. While Low Power Mode is active, the menu bar icon turns yellow.
 - **Menu bar app:** percentage, charging state, temperature, mode and the limit macOS is enforcing; sliders for the range and the heat threshold. Settings apply within about a second. Protection keeps running when the app is closed.
 - **Time estimates:** how long charging to your upper limit or to 100% would take, and time left on battery. Estimates use the measured charging current (learned below 80%) or, before the first charge, the adapter's power; charging above 80% is assumed to be slower. Treat them as approximate.
 - **Customizable menu bar:** choose what the menu bar shows (mode icon, percentage, time left on battery, time to target while charging) in the app's Settings.
@@ -162,6 +163,7 @@ Settings live in `/Library/Application Support/ChargeSurf/config` (owned by `roo
 | `interval` | 30 | seconds between checks |
 | `full_charge` | 0 | 1 = top up to 100%; turns itself back to 0 at 100% |
 | `disabled` | 0 | 1 = release the limit and do nothing |
+| `low_power` | (none) | written by the app's Low Power Mode switch: 1 = on, 0 = off for the battery profile; the daemon applies it with `pmset -b lowpowermode` and removes the line |
 
 ## Uninstall
 
@@ -214,7 +216,7 @@ Yes. The limit is stored by macOS itself, and protection runs in a background da
 
 ### Is it safe? What does it change on my Mac?
 
-A root daemon writes the charge target into macOS's own charge-limit preference. It only reads the SMC (battery temperatures) and does not write SMC keys or firmware. It relies on a private macOS API that Apple can change in any update, so treat it as experimental. `sudo ./uninstall.sh` stops it and hands charging back to macOS.
+A root daemon writes the charge target into macOS's own charge-limit preference. It only reads the SMC (battery temperatures) and does not write SMC keys or firmware. The only other setting it touches is Low Power Mode, and only when you use that switch. It relies on a private macOS API that Apple can change in any update, so treat it as experimental. `sudo ./uninstall.sh` stops it and hands charging back to macOS.
 
 ### Is it free? Does it collect data?
 
@@ -235,7 +237,7 @@ ChargeSurf is not affiliated with Apple, AppHouseKitchen (AlDente) or the batt p
 
 ## Türkçe
 
-ChargeSurf, macOS 27 çalıştıran Apple Silicon MacBook Air ve MacBook Pro'lar için ücretsiz ve açık kaynak bir **şarj sınırlayıcı** (charge limiter). Pil ömrünü korumak için şarjı seçtiğiniz iki sınır arasında tutar: "surfing" (%60'ın altına inince %80'e kadar şarj, arada şarja dokunmama) ve ısı koruması (batarya 35 °C'ye ulaşınca şarjı durdurma) sağlar. Prizdeyken Mac adaptörden çalışır, pil ne dolar ne boşalır. Menü çubuğu uygulaması Türkçe ve İngilizce, sistem diline göre açılır. Panelin **Güç** sekmesi Mac'in anlık tüketimini, son 1 ve 12 saatin ortalamasını ve takılı şarj aletinin bilgilerini (USB-PD voltajları, güç payı, voltaj kararlılığı) gösterir. **Cihazlar** sekmesi Mac'in USB-C portlarından şarj ettiği cihazları gösterir: her portun verdiği watt, iPhone ve iPad için doluluk, tahmini dolma süresi, pil sağlığı ve döngü sayısı, AirPods için kutu, sol ve sağ kulaklık seviyeleri. İstenirse cihaz tam dolunca bildirim gönderir.
+ChargeSurf, macOS 27 çalıştıran Apple Silicon MacBook Air ve MacBook Pro'lar için ücretsiz ve açık kaynak bir **şarj sınırlayıcı** (charge limiter). Pil ömrünü korumak için şarjı seçtiğiniz iki sınır arasında tutar: "surfing" (%60'ın altına inince %80'e kadar şarj, arada şarja dokunmama) ve ısı koruması (batarya 35 °C'ye ulaşınca şarjı durdurma) sağlar. Prizdeyken Mac adaptörden çalışır, pil ne dolar ne boşalır. Menü çubuğu uygulaması Türkçe ve İngilizce, sistem diline göre açılır. Panelin **Güç** sekmesi Mac'in anlık tüketimini, son 1 ve 12 saatin ortalamasını ve takılı şarj aletinin bilgilerini (USB-PD voltajları, güç payı, voltaj kararlılığı) gösterir. **Cihazlar** sekmesi Mac'in USB-C portlarından şarj ettiği cihazları gösterir: her portun verdiği watt, iPhone ve iPad için doluluk, tahmini dolma süresi, pil sağlığı ve döngü sayısı, AirPods için kutu, sol ve sağ kulaklık seviyeleri. İstenirse cihaz tam dolunca bildirim gönderir. Mac pilden çalışırken panelde bir **Düşük Güç Modu** anahtarı çıkar; mod açıkken menü çubuğundaki ikon sarıya döner.
 
 **Deneysel:** Yalnızca tek bir Mac'te (Apple M5, macOS 27.0, 26A428) denendi. Uzun süreli kullanım, uyku döngüleri ve başka Mac'ler test edilmedi. Apple'ın özel bir API'sine dayandığı için macOS güncellemeleriyle bozulabilir. Hata çıkabilir, kullanım sorumluluğu kullanıcıya aittir.
 

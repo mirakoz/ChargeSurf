@@ -19,6 +19,10 @@
 //   HEAT   : when the battery temperature reaches heat_stop, the limit is pinned to the
 //            current percentage until it cools down to heat_resume.
 //
+// Low Power Mode: the menu bar app cannot change it without root, so it writes a one-shot
+// request (low_power=0|1) into the config file; the daemon applies it to the battery power
+// profile with pmset and removes the request.
+//
 // Usage (root): chargesurfd run | status | reset
 
 #import <Foundation/Foundation.h>
@@ -26,6 +30,8 @@
 #import <IOKit/ps/IOPSKeys.h>
 #include <dlfcn.h>
 #include <math.h>
+#include <spawn.h>
+#include <sys/wait.h>
 #include <notify.h>
 #include <objc/message.h>
 #include <signal.h>
@@ -46,6 +52,7 @@ typedef struct {
     int heat_enabled;
     double heat_stop, heat_resume;
     int interval, full_charge, disabled;
+    int low_power;   // one-shot request from the app: -1 none, 0 off, 1 on
 } Config;
 enum { MODE_CHARGE, MODE_SAIL };
 
@@ -64,7 +71,7 @@ static void log_msg(const char *fmt, ...) {
 // ---- Config -------------------------------------------------------------------
 
 static Config config_read(void) {
-    Config c = { 60, 80, 1, 35.0, 32.0, 30, 0, 0 };
+    Config c = { 60, 80, 1, 35.0, 32.0, 30, 0, 0, -1 };
     FILE *f = fopen(CONFIG_PATH, "r");
     if (f) {
         char line[128];
@@ -79,6 +86,7 @@ static Config config_read(void) {
             else if (!strcmp(k, "interval")) c.interval = (int)v;
             else if (!strcmp(k, "full_charge")) c.full_charge = v != 0;
             else if (!strcmp(k, "disabled")) c.disabled = v != 0;
+            else if (!strcmp(k, "low_power")) c.low_power = v == 0 || v == 1 ? (int)v : -1;
         }
         fclose(f);
     }
@@ -100,6 +108,7 @@ static void config_write(const Config *c) {
                "interval=%d\nfull_charge=%d\ndisabled=%d\n",
             c->lower, c->upper, c->heat_enabled, c->heat_stop, c->heat_resume,
             c->interval, c->full_charge, c->disabled);
+    if (c->low_power == 0 || c->low_power == 1) fprintf(f, "low_power=%d\n", c->low_power);
     fclose(f);
 }
 
@@ -273,6 +282,20 @@ static int release_limit(void) {
     return agent_call("disableMCL:");
 }
 
+// ---- Low Power Mode -------------------------------------------------------------------
+
+extern char **environ;
+
+// Turns Low Power Mode on or off for the battery power profile (what System Settings >
+// Battery > Low Power Mode calls "Only on Battery" when the adapter profile is off).
+static int low_power_apply(int on) {
+    char *argv[] = { "/usr/bin/pmset", "-b", "lowpowermode", on ? "1" : "0", NULL };
+    pid_t pid; int st = 0;
+    if (posix_spawn(&pid, argv[0], NULL, NULL, argv, environ)) return -1;
+    if (waitpid(pid, &st, 0) < 0 || !WIFEXITED(st) || WEXITSTATUS(st)) return -2;
+    return 0;
+}
+
 // ---- Daemon -------------------------------------------------------------------------
 
 static void status_write(int pct, int ac, double t, const char *mode, int target, int registered, const Config *c) {
@@ -316,6 +339,12 @@ static int run_daemon(void) {
 
     while (!stop_requested) @autoreleasepool {
         c = config_read();
+        if (c.low_power >= 0) {
+            int r = low_power_apply(c.low_power);
+            if (r) log_msg("ERROR: could not turn Low Power Mode %s (code %d)", c.low_power ? "on" : "off", r);
+            else log_msg("Low Power Mode %s (battery profile)", c.low_power ? "on" : "off");
+            c.low_power = -1; config_write(&c);
+        }
         if (battery_read(&pct, &ac, &charging)) { sleep(c.interval); continue; }
         double t = battery_temp();
 

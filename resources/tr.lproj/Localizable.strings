@@ -153,3 +153,7 @@
 "For iPhone, iPad and AirPods charging from this Mac." = "Bu Mac'ten şarj olan iPhone, iPad ve AirPods için.";
 "%@ is fully charged" = "%@ tamamen doldu";
 "You can unplug it from your Mac." = "Mac'ten çıkarabilirsiniz.";
+
+"Low Power Mode" = "Düşük Güç Modu";
+"On whenever the Mac runs on battery" = "Mac pilden çalıştığı sürece açık";
+"Uses less energy, may slow the Mac a little" = "Daha az enerji harcar, Mac biraz yavaşlayabilir";
