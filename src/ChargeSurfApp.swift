@@ -1863,6 +1863,57 @@ struct SwitchRow: View {
     }
 }
 
+/// A titled group of rows on a rounded background with thin separators, as in System Settings.
+struct SettingsGroup<Content: View>: View {
+    let title: String
+    var footer: String? = nil
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.callout.weight(.semibold)).padding(.leading, 4)
+            VStack(alignment: .leading, spacing: 0) {
+                Group(subviews: content) { rows in
+                    ForEach(rows.indices, id: \.self) { i in
+                        if i > 0 { Divider().padding(.leading, 10) }
+                        rows[i].padding(.horizontal, 10).padding(.vertical, 7)
+                    }
+                }
+            }
+            .font(.callout)
+            .toggleStyle(AppSwitchStyle()).controlSize(.small)
+            .card(.primary, 0.05, radius: 8)
+            if let f = footer {
+                Text(f).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 4)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// A tappable row in a settings group: icon, title and a chevron (or an arrow for web links).
+struct LinkRow: View {
+    let title: String, icon: String
+    var external = false
+    let action: () -> Void
+    @State private var hover = false
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: icon).foregroundStyle(Color.accentColor).frame(width: 18)
+                Text(title).lineLimit(1)
+                Spacer(minLength: 4)
+                Image(systemName: external ? "arrow.up.forward" : "chevron.right")
+                    .font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(hover ? Color.primary.opacity(0.05) : .clear, in: RoundedRectangle(cornerRadius: 5))
+        .onHover { hover = $0 }
+    }
+}
+
 struct SettingsPage: View {
     @EnvironmentObject var m: Model
     @Environment(\.openWindow) private var openWindow
@@ -1887,10 +1938,9 @@ struct SettingsPage: View {
                 Color.clear.frame(width: 50, height: 1)
             }
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text(L("Menu bar")).font(.callout.weight(.semibold))
+            SettingsGroup(title: L("Menu bar")) {
                 HStack {
-                    Text(L("Style")).font(.callout)
+                    Text(L("Style"))
                     Spacer()
                     Picker(L("Style"), selection: $menuStyle) {
                         Text(L("Icon")).tag("icon")
@@ -1904,20 +1954,16 @@ struct SettingsPage: View {
                 SwitchRow(title: L("Time to target while charging"), isOn: $showTimeCharging)
                 HStack(spacing: 6) {
                     Text(L("Preview:")).foregroundStyle(.secondary)
+                    Spacer()
                     MenuBarLabel(previewOnBattery: true)
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .card(.primary, 0.08, radius: 6)
                 }
-                .font(.caption)
             }
-            .toggleStyle(AppSwitchStyle()).controlSize(.small)
 
-            Divider()
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text(L("Charge control")).font(.callout.weight(.semibold))
+            SettingsGroup(title: L("Charge control"), footer: L("The Charge Limit that ChargeSurf has set in macOS right now.")) {
                 HStack {
-                    Text(L("Temperature unit")).font(.callout)
+                    Text(L("Temperature unit"))
                     Spacer()
                     Picker(L("Temperature unit"), selection: $tempUnit) {
                         Text(L("Automatic")).tag("")
@@ -1926,48 +1972,46 @@ struct SettingsPage: View {
                     }
                     .pickerStyle(.menu).labelsHidden().fixedSize()
                 }
-                Row(title: L("Heat protection")) { Text(temp(m.settings.heatStop)).monospacedDigit() }
-                Slider(value: Binding(get: { Double(m.settings.heatStop) }, set: { m.settings.heatStop = Int($0.rounded()) }),
-                       in: 28...45) { editing in
-                    m.editing = editing
-                    if !editing { m.save() }
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(L("Heat protection"))
+                        Spacer()
+                        Text(temp(m.settings.heatStop)).monospacedDigit().foregroundStyle(.secondary)
+                    }
+                    Slider(value: Binding(get: { Double(m.settings.heatStop) }, set: { m.settings.heatStop = Int($0.rounded()) }),
+                           in: 28...45) { editing in
+                        m.editing = editing
+                        if !editing { m.save() }
+                    }
+                    .controlSize(.small)
+                    .accessibilityLabel(L("Stop charging at"))
+                    .accessibilityValue(temp(m.settings.heatStop))
+                    Text(L("Pauses at %@, resumes at %@", temp(m.settings.heatStop), temp(m.settings.heatResume)))
+                        .font(.caption).foregroundStyle(.secondary)
                 }
-                .controlSize(.small)
-                .accessibilityLabel(L("Stop charging at"))
-                .accessibilityValue(temp(m.settings.heatStop))
-                Text(L("Pauses at %@, resumes at %@", temp(m.settings.heatStop), temp(m.settings.heatResume))).font(.caption).foregroundStyle(.secondary)
-                Row(title: L("macOS limit")) {
-                    Text(m.macosLimit > 0 ? pct(m.macosLimit) : "–").monospacedDigit()
+                HStack {
+                    Text(L("macOS limit"))
+                    Spacer()
+                    Text(m.macosLimit > 0 ? pct(m.macosLimit) : "–").monospacedDigit().foregroundStyle(.secondary)
                 }
-                Text(L("The Charge Limit that ChargeSurf has set in macOS right now."))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
 
-            Divider()
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text(L("Notifications")).font(.callout.weight(.semibold))
+            SettingsGroup(title: L("Notifications"), footer: L("For iPhone, iPad and AirPods charging from this Mac.")) {
                 SwitchRow(title: L("When a device is fully charged"), isOn: $notifyFull)
                     .onChange(of: notifyFull) { _, on in if on { Notifier.shared.setUp() } }
-                Text(L("For iPhone, iPad and AirPods charging from this Mac."))
-                    .font(.caption).foregroundStyle(.secondary)
             }
 
-            Divider()
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text(L("Help")).font(.callout.weight(.semibold))
-                Button {
+            SettingsGroup(title: L("Help")) {
+                LinkRow(title: L("Setup guide"), icon: "list.bullet.clipboard") {
                     openWindow(id: "onboarding"); NSApp.activate(ignoringOtherApps: true)
-                } label: { Label(L("Setup guide"), systemImage: "list.bullet.clipboard") }
-                Button {
+                }
+                LinkRow(title: L("Open log"), icon: "doc.text") {
                     NSWorkspace.shared.open(URL(fileURLWithPath: logPath))
-                } label: { Label(L("Open log"), systemImage: "doc.text") }
-                Button {
+                }
+                LinkRow(title: L("Project page and bug reports"), icon: "link", external: true) {
                     NSWorkspace.shared.open(URL(string: "https://github.com/mirakoz/ChargeSurf")!)
-                } label: { Label(L("Project page and bug reports"), systemImage: "link") }
+                }
             }
-            .buttonStyle(.link)
         }
     }
 }
