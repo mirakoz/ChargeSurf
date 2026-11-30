@@ -139,6 +139,15 @@ sudo ./install.sh     # installs and starts the daemon (checks macOS support fir
 ./install-app.sh      # installs the menu bar app to /Applications, starts at login (no sudo)
 ```
 
+**With Homebrew:** the [mirakoz/tap](https://github.com/mirakoz/homebrew-tap) formula builds ChargeSurf from source, so macOS has nothing to block. `chargesurf-setup` then installs the background service (it asks for your password) and the menu bar app; run it again after `brew upgrade chargesurf`.
+
+```bash
+brew install mirakoz/tap/chargesurf
+chargesurf-setup
+```
+
+If Homebrew says your Command Line Tools do not support macOS 27, install the current Command Line Tools first (Software Update, or developer.apple.com/download), or use the three commands above.
+
 **Prebuilt download:** each [release](https://github.com/mirakoz/ChargeSurf/releases) also has a zip with the files already built, for those who would rather not build. They are not signed or notarized by Apple (that needs a paid developer account), so macOS blocks them until you clear the download mark yourself. Only do this if you trust the files:
 
 ```bash
@@ -261,7 +270,7 @@ ChargeSurf, macOS 27 çalıştıran Apple Silicon MacBook Air ve MacBook Pro'lar
 
 **Deneysel:** Yalnızca tek bir Mac'te (Apple M5, macOS 27.0, 26A428) denendi. Uzun süreli kullanım, uyku döngüleri ve başka Mac'ler test edilmedi. Apple'ın özel bir API'sine dayandığı için macOS güncellemeleriyle bozulabilir. Hata çıkabilir, kullanım sorumluluğu kullanıcıya aittir.
 
-Kurulum: yukarıdaki **Install** bölümündeki üç komut. Derlemek istemeyenler için [Releases](https://github.com/mirakoz/ChargeSurf/releases) sayfasında hazır derlenmiş bir zip var; Apple imzası olmadığı için macOS onu engeller, dosyalara güveniyorsanız `xattr -dr com.apple.quarantine .` ile engeli kendiniz kaldırırsınız. Kaldırma: `sudo ./uninstall.sh`.
+Kurulum: yukarıdaki **Install** bölümündeki üç komut ya da Homebrew ile `brew install mirakoz/tap/chargesurf` ve ardından `chargesurf-setup`. Derlemek istemeyenler için [Releases](https://github.com/mirakoz/ChargeSurf/releases) sayfasında hazır derlenmiş bir zip var; Apple imzası olmadığı için macOS onu engeller, dosyalara güveniyorsanız `xattr -dr com.apple.quarantine .` ile engeli kendiniz kaldırırsınız. Kaldırma: `sudo ./uninstall.sh`.
 
 ### Sık sorulanlar
 
