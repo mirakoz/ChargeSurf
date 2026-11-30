@@ -173,3 +173,13 @@
 "Charge control" = "Şarj kontrolü";
 "macOS limit" = "macOS limiti";
 "The Charge Limit that ChargeSurf has set in macOS right now." = "ChargeSurf'ün şu an macOS'ta ayarladığı şarj limiti.";
+"CHECK" = "KONTROL";
+"ON BATTERY" = "PİLDE";
+"SAILING" = "YELKEN";
+"CHARGING" = "ŞARJ";
+"COOLING" = "SOĞUYOR";
+"TOP-UP" = "TAM ŞARJ";
+"OFF" = "KAPALI";
+"Style" = "Görünüm";
+"Icon" = "Simge";
+"Text" = "Metin";

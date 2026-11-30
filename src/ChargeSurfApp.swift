@@ -88,6 +88,7 @@ enum Pref {
     static let percent = "menubar.percent"
     static let timeOnBattery = "menubar.timeOnBattery"
     static let timeCharging = "menubar.timeCharging"
+    static let style = "menubar.style"              // "icon" or "text"
     static let onboardingDone = "onboarding.done"
     static let chargeRate = "battery.chargeRateMA"
     static let tab = "panel.tab"
@@ -950,6 +951,20 @@ final class Model: ObservableObject {
         }
     }
 
+    /// One word for the text menu bar style, above the percentage.
+    var menuWord: String {
+        if !daemonAlive { return L("CHECK") }
+        if power == .battery { return L("ON BATTERY") }
+        switch mode {
+        case "sailing": return L("SAILING")
+        case "charging": return L("CHARGING")
+        case "heat_protection": return L("COOLING")
+        case "full_charge": return L("TOP-UP")
+        case "disabled": return L("OFF")
+        default: return "CHARGESURF"
+        }
+    }
+
     var modeName: String {
         switch mode {
         case "sailing": return L("Sailing")
@@ -1415,6 +1430,7 @@ struct SettingsPage: View {
     @AppStorage(Pref.timeOnBattery) private var showTimeOnBattery = true
     @AppStorage(Pref.timeCharging) private var showTimeCharging = false
     @AppStorage(Pref.notifyFull) private var notifyFull = true
+    @AppStorage(Pref.style) private var menuStyle = "icon"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -1430,7 +1446,16 @@ struct SettingsPage: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 Text(L("Menu bar")).font(.callout.weight(.semibold))
-                SwitchRow(title: L("Mode icon"), isOn: $showIcon)
+                HStack {
+                    Text(L("Style")).font(.callout)
+                    Spacer()
+                    Picker(L("Style"), selection: $menuStyle) {
+                        Text(L("Icon")).tag("icon")
+                        Text(L("Text")).tag("text")
+                    }
+                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+                }
+                if menuStyle != "text" { SwitchRow(title: L("Mode icon"), isOn: $showIcon) }
                 SwitchRow(title: L("Battery percentage"), isOn: $showPercent)
                 SwitchRow(title: L("Time left on battery"), isOn: $showTimeOnBattery)
                 SwitchRow(title: L("Time to target while charging"), isOn: $showTimeCharging)
@@ -1907,6 +1932,7 @@ struct MenuBarLabel: View {
     @AppStorage(Pref.percent) private var showPercent = true
     @AppStorage(Pref.timeOnBattery) private var showTimeOnBattery = true
     @AppStorage(Pref.timeCharging) private var showTimeCharging = false
+    @AppStorage(Pref.style) private var style = "icon"
 
     var text: String {
         var parts: [String] = []
@@ -1922,16 +1948,46 @@ struct MenuBarLabel: View {
     }
 
     var body: some View {
-        HStack(spacing: 3) {
-            if showIcon || text.isEmpty {
-                if m.lowPowerMode, let img = coloredSymbol(m.icon, .systemYellow) { Image(nsImage: img) }
-                else { Image(systemName: m.icon) }
+        Group {
+            if style == "text" {
+                Image(nsImage: stackedLabel(top: previewOnBattery && m.power != .battery && showTimeOnBattery ? L("ON BATTERY") : m.menuWord, bottom: text.isEmpty ? pct(m.percent) : text,
+                                            color: m.lowPowerMode ? .systemYellow : nil))
+            } else {
+                HStack(spacing: 3) {
+                    if showIcon || text.isEmpty {
+                        if m.lowPowerMode, let img = coloredSymbol(m.icon, .systemYellow) { Image(nsImage: img) }
+                        else { Image(systemName: m.icon) }
+                    }
+                    if !text.isEmpty { Text(text).monospacedDigit() }
+                }
             }
-            if !text.isEmpty { Text(text).monospacedDigit() }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("ChargeSurf, \(m.modeName), \(pct(m.percent))")
     }
+}
+
+/// The text menu bar style: a small capitalized word above the percentage, both centered, drawn
+/// as one template image so the menu bar colors it (yellow in Low Power Mode). A MenuBarExtra
+/// label cannot stack two lines of text itself.
+func stackedLabel(top: String, bottom: String, color: NSColor?) -> NSImage {
+    let center = NSMutableParagraphStyle()
+    center.alignment = .center
+    let ink = color ?? .black
+    let t = NSAttributedString(string: top, attributes: [
+        .font: NSFont.systemFont(ofSize: 7.5, weight: .semibold), .kern: 0.5, .foregroundColor: ink])
+    let b = NSAttributedString(string: bottom, attributes: [
+        .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold), .foregroundColor: ink])
+    let ts = t.size(), bs = b.size()
+    let w = ceil(max(ts.width, bs.width)) + 2, h: CGFloat = 22
+    let img = NSImage(size: NSSize(width: w, height: h), flipped: false) { _ in
+        b.draw(at: NSPoint(x: (w - bs.width) / 2, y: 0))
+        t.draw(at: NSPoint(x: (w - ts.width) / 2, y: h - ts.height + 0.5))
+        return true
+    }
+    img.isTemplate = color == nil
+    img.accessibilityDescription = "\(top) \(bottom)"
+    return img
 }
 
 /// A non-template SF Symbol, so the menu bar draws it in color (Low Power Mode is yellow, as in macOS).
