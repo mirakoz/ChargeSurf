@@ -261,7 +261,7 @@ static int set_target(int target) {
     if (agent_state(&al, &ae)) return -1;
     if (!ae) {
         // Re-engaging after a previous disable. enableMCL alone makes macOS register its own
-        // 80% default for a moment (seen on 26A428: ~1 min of draining when above 80%).
+        // 80% default for a moment (seen on macOS 27.0: ~1 min of draining when above 80%).
         // Write our target first so the agent finds it when it comes back, then enable.
         if (pref_write(target)) return -3;
         if (agent_call("enableMCL:")) return -2;
@@ -348,7 +348,7 @@ static int run_daemon(void) {
     const int SAIL_GRACE = 300;
     // Note: when a limit is re-applied after it was released (disable or top-up turned off
     // while charging), macOS runs from the battery for ~40-60 s whatever the target is
-    // (seen on 26A428, ~0.6 A). That transient is macOS behavior and cannot be avoided here.
+    // (seen on macOS 27.0, ~0.6 A). That transient is macOS behavior and cannot be avoided here.
 #define CEIL_OF(p) ((p) > 100 ? 100 : (p))
 #define RESET_SURF() do { mode = pct < c.lower ? MODE_CHARGE : MODE_SAIL; \
                           sail_target = CEIL_OF(pct); sail_since = time(NULL); \

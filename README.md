@@ -10,7 +10,7 @@
 
 > [!WARNING]
 > **Experimental. Tested on a single machine only.**
-> ChargeSurf has been run on exactly one Mac: a **MacBook Pro with Apple M5 on macOS 27.0 (build 26A428)**. Short checks on that machine passed: the limit is applied and registered by macOS, heat protection triggers and releases, top-up and disable release and restore the limit, and settings changes (written the same way the app writes them) are picked up within about a second. The menu bar app has been used by hand on that machine. It has **not** been tested over days of real use, across sleep cycles, through a full 60-80% charge cycle, on other Macs, or on other macOS builds.
+> ChargeSurf has been run on exactly one Mac, an Apple Silicon MacBook on **macOS 27.0**. Short checks on that machine passed: the limit is applied and registered by macOS, heat protection triggers and releases, top-up and disable release and restore the limit, and settings changes (written the same way the app writes them) are picked up within about a second. The menu bar app has been used by hand on that machine. It has **not** been tested over days of real use, across sleep cycles, through a full 60-80% charge cycle, on other Macs, or on other macOS builds.
 > It relies on a **private macOS API** (PowerUI) that Apple can change or remove in any update. Expect bugs and errors. Use it at your own risk; there is no warranty (see [LICENSE](LICENSE)). Bug reports are very welcome.
 
 ## What it does
@@ -199,7 +199,7 @@ sudo ./uninstall.sh   # stops the daemon, releases the macOS limit, removes the 
 
 | Mac | Chip | macOS | Result |
 | --- | --- | --- | --- |
-| MacBook Pro (Mac17,2) | Apple M5 | 27.0 (26A428) | Works in short tests; long-term use not yet verified |
+| The developer's MacBook | Apple Silicon | 27.0 | Works in short tests; long-term use not yet verified |
 
 If you try it on another Mac, please open an issue with your model, `sw_vers` output, `sudo .../chargesurfd status`, and the relevant part of the log, whether it worked or not. `build/smc-probe CH bf TB` lists the charge-related SMC keys on your machine.
 
@@ -233,7 +233,7 @@ It has a similar core: a charge range, sailing on adapter power, heat protection
 
 ### Which Macs does it support?
 
-Apple Silicon MacBook Air and MacBook Pro models on macOS 27 or later. So far it has been tested only on a MacBook Pro with M5 (see [Tested on](#tested-on)); reports from other models are very welcome. It does not support Intel Macs or older macOS versions: the installer checks and stops without changing anything.
+Apple Silicon MacBook Air and MacBook Pro models on macOS 27 or later. So far it has been tested on a single Mac (see [Tested on](#tested-on)); reports from other models are very welcome. It does not support Intel Macs or older macOS versions: the installer checks and stops without changing anything.
 
 ### Does it drain the battery while plugged in?
 
@@ -268,7 +268,7 @@ ChargeSurf is not affiliated with Apple, AppHouseKitchen (AlDente) or the batt p
 
 ChargeSurf, macOS 27 çalıştıran Apple Silicon MacBook Air ve MacBook Pro'lar için ücretsiz ve açık kaynak bir **şarj sınırlayıcı** (charge limiter). Pil ömrünü korumak için şarjı seçtiğiniz iki sınır arasında tutar: "surfing" (%60'ın altına inince %80'e kadar şarj, arada şarja dokunmama) ve ısı koruması (batarya 35 °C'ye ulaşınca şarjı durdurma) sağlar. Prizdeyken Mac adaptörden çalışır, pil ne dolar ne boşalır. Menü çubuğu uygulaması sistem diline göre açılır: Türkçe, İngilizce, Almanca, Fransızca, İspanyolca, Portekizce, Rusça, Japonca, Korece ve Çince. Türkçe ve İngilizce elle yazıldı; diğer çeviriler yapay zekâyla yapıldı, dilimiz sürçerse affola. Daha iyi bir çeviri önermek isterseniz [Discussions](https://github.com/mirakoz/ChargeSurf/discussions) bölümünde bir başlık açabilirsiniz. Panelin **Güç** sekmesi Mac'in anlık tüketimini, son 1 ve 12 saatin ortalamasını ve takılı şarj aletinin bilgilerini (USB-PD voltajları, güç payı, voltaj kararlılığı) gösterir. **Cihazlar** sekmesi Mac'in USB-C portlarından şarj ettiği cihazları gösterir: her portun verdiği watt, iPhone ve iPad için doluluk, tahmini dolma süresi, pil sağlığı ve döngü sayısı, AirPods için kutu, sol ve sağ kulaklık seviyeleri. İstenirse cihaz tam dolunca bildirim gönderir. Masaüstüne bir **widget** (küçük ve orta boy) ve Denetim Merkezi'ne iki anahtar (**Tam şarj et**, **Şarj koruması**) eklenebilir. Mac pilden çalışırken panelde bir **Düşük Güç Modu** anahtarı çıkar; mod açıkken menü çubuğundaki ikon sarıya döner.
 
-**Deneysel:** Yalnızca tek bir Mac'te (Apple M5, macOS 27.0, 26A428) denendi. Uzun süreli kullanım, uyku döngüleri ve başka Mac'ler test edilmedi. Apple'ın özel bir API'sine dayandığı için macOS güncellemeleriyle bozulabilir. Hata çıkabilir, kullanım sorumluluğu kullanıcıya aittir.
+**Deneysel:** Yalnızca tek bir Mac'te (macOS 27.0) denendi. Uzun süreli kullanım, uyku döngüleri ve başka Mac'ler test edilmedi. Apple'ın özel bir API'sine dayandığı için macOS güncellemeleriyle bozulabilir. Hata çıkabilir, kullanım sorumluluğu kullanıcıya aittir.
 
 Kurulum: yukarıdaki **Install** bölümündeki üç komut ya da Homebrew ile `brew install mirakoz/tap/chargesurf` ve ardından `chargesurf-setup`. Derlemek istemeyenler için [Releases](https://github.com/mirakoz/ChargeSurf/releases) sayfasında hazır derlenmiş bir zip var; Apple imzası olmadığı için macOS onu engeller, dosyalara güveniyorsanız `xattr -dr com.apple.quarantine .` ile engeli kendiniz kaldırırsınız. Kaldırma: `sudo ./uninstall.sh`.
 
