@@ -238,3 +238,25 @@
 "Off" = "Kapalı";
 "Charges to 100% once, then goes back to the surfing range." = "Bir kez %100'e şarj eder, sonra surfing aralığına döner.";
 "Turns ChargeSurf's charge limit on or off." = "ChargeSurf'ün şarj limitini açar veya kapatır.";
+
+/* Badges */
+"Badges" = "Rozetler";
+"%d of %d" = "%d / %d";
+"Since %@: %@ in the range instead of near 100%%." = "%@ tarihinden beri: %%100 civarı yerine %@ aralıkta.";
+"First wave" = "İlk dalga";
+"1 hour in the range" = "Aralıkta 1 saat";
+"Steady week" = "İstikrarlı hafta";
+"%@+ in the range for a week" = "Bir hafta boyunca %@+ aralıkta";
+"Best week so far: %@" = "En iyi hafta: %@";
+"Seven in a row" = "7 günlük seri";
+"7 days in a row at %@+" = "Üst üste 7 gün %@+";
+"%d / 7 days in a row" = "Üst üste %d / 7 gün";
+"100 hours" = "100 saat";
+"100 hours in the range" = "Aralıkta 100 saat";
+"500 hours" = "500 saat";
+"500 hours in the range" = "Aralıkta 500 saat";
+"%@ / %@ h" = "%@ / %@ sa";
+"Cool head" = "Serin kafa";
+"Heat protection stepped in" = "Isı koruması devreye girdi";
+"Not needed yet" = "Henüz gerekmedi";
+"Earned. %@" = "Kazanıldı. %@";

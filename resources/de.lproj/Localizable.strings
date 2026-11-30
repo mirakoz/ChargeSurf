@@ -220,3 +220,25 @@
 "Off" = "Aus";
 "Charges to 100% once, then goes back to the surfing range." = "Lädt einmal auf 100 % und kehrt dann zum Surf-Bereich zurück.";
 "Turns ChargeSurf's charge limit on or off." = "Schaltet das Ladelimit von ChargeSurf ein oder aus.";
+
+/* Badges */
+"Badges" = "Abzeichen";
+"%d of %d" = "%d von %d";
+"Since %@: %@ in the range instead of near 100%%." = "Seit %@: %@ im Bereich statt nahe 100 %%.";
+"First wave" = "Erste Welle";
+"1 hour in the range" = "1 Stunde im Bereich";
+"Steady week" = "Stabile Woche";
+"%@+ in the range for a week" = "Eine Woche lang %@+ im Bereich";
+"Best week so far: %@" = "Beste Woche bisher: %@";
+"Seven in a row" = "Sieben in Folge";
+"7 days in a row at %@+" = "7 Tage in Folge mit %@+";
+"%d / 7 days in a row" = "%d / 7 Tage in Folge";
+"100 hours" = "100 Stunden";
+"100 hours in the range" = "100 Stunden im Bereich";
+"500 hours" = "500 Stunden";
+"500 hours in the range" = "500 Stunden im Bereich";
+"%@ / %@ h" = "%@ / %@ Std.";
+"Cool head" = "Kühler Kopf";
+"Heat protection stepped in" = "Hitzeschutz hat eingegriffen";
+"Not needed yet" = "Noch nicht nötig";
+"Earned. %@" = "Erreicht. %@";

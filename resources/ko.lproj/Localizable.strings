@@ -220,3 +220,25 @@
 "Off" = "끔";
 "Charges to 100% once, then goes back to the surfing range." = "한 번 100%까지 충전한 뒤 서핑 범위로 돌아갑니다.";
 "Turns ChargeSurf's charge limit on or off." = "ChargeSurf의 충전 한도를 켜거나 끕니다.";
+
+/* Badges */
+"Badges" = "배지";
+"%d of %d" = "%d / %d";
+"Since %@: %@ in the range instead of near 100%%." = "%@부터: 100%% 근처 대신 범위 안에서 %@.";
+"First wave" = "첫 파도";
+"1 hour in the range" = "범위 안에서 1시간";
+"Steady week" = "꾸준한 한 주";
+"%@+ in the range for a week" = "한 주 동안 범위 안 %@ 이상";
+"Best week so far: %@" = "지금까지 최고의 주: %@";
+"Seven in a row" = "7일 연속";
+"7 days in a row at %@+" = "7일 연속 %@ 이상";
+"%d / 7 days in a row" = "연속 %d / 7일";
+"100 hours" = "100시간";
+"100 hours in the range" = "범위 안에서 100시간";
+"500 hours" = "500시간";
+"500 hours in the range" = "범위 안에서 500시간";
+"%@ / %@ h" = "%@ / %@시간";
+"Cool head" = "침착함";
+"Heat protection stepped in" = "고온 보호가 작동했습니다";
+"Not needed yet" = "아직 필요 없었습니다";
+"Earned. %@" = "획득. %@";

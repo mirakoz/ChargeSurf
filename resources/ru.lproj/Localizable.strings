@@ -220,3 +220,25 @@
 "Off" = "Выкл.";
 "Charges to 100% once, then goes back to the surfing range." = "Один раз заряжает до 100 %, затем возвращается к диапазону серфинга.";
 "Turns ChargeSurf's charge limit on or off." = "Включает или выключает ограничение заряда ChargeSurf.";
+
+/* Badges */
+"Badges" = "Значки";
+"%d of %d" = "%d из %d";
+"Since %@: %@ in the range instead of near 100%%." = "С %@: %@ в диапазоне, а не около 100 %%.";
+"First wave" = "Первая волна";
+"1 hour in the range" = "1 час в диапазоне";
+"Steady week" = "Ровная неделя";
+"%@+ in the range for a week" = "Неделя с %@+ в диапазоне";
+"Best week so far: %@" = "Лучшая неделя: %@";
+"Seven in a row" = "Семь подряд";
+"7 days in a row at %@+" = "7 дней подряд с %@+";
+"%d / 7 days in a row" = "%d / 7 дней подряд";
+"100 hours" = "100 часов";
+"100 hours in the range" = "100 часов в диапазоне";
+"500 hours" = "500 часов";
+"500 hours in the range" = "500 часов в диапазоне";
+"%@ / %@ h" = "%@ / %@ ч";
+"Cool head" = "Хладнокровие";
+"Heat protection stepped in" = "Сработала защита от перегрева";
+"Not needed yet" = "Пока не понадобилась";
+"Earned. %@" = "Получен. %@";

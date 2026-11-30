@@ -220,3 +220,25 @@
 "Off" = "オフ";
 "Charges to 100% once, then goes back to the surfing range." = "一度だけ100%まで充電し、その後サーフィン範囲に戻ります。";
 "Turns ChargeSurf's charge limit on or off." = "ChargeSurfの充電上限をオンまたはオフにします。";
+
+/* Badges */
+"Badges" = "バッジ";
+"%d of %d" = "%d / %d";
+"Since %@: %@ in the range instead of near 100%%." = "%@から：100%%付近ではなく範囲内で%@。";
+"First wave" = "最初の波";
+"1 hour in the range" = "範囲内で1時間";
+"Steady week" = "安定した1週間";
+"%@+ in the range for a week" = "1週間、範囲内が%@以上";
+"Best week so far: %@" = "これまでの最高の週：%@";
+"Seven in a row" = "7日連続";
+"7 days in a row at %@+" = "7日連続で%@以上";
+"%d / 7 days in a row" = "連続%d / 7日";
+"100 hours" = "100時間";
+"100 hours in the range" = "範囲内で100時間";
+"500 hours" = "500時間";
+"500 hours in the range" = "範囲内で500時間";
+"%@ / %@ h" = "%@ / %@ 時間";
+"Cool head" = "クールヘッド";
+"Heat protection stepped in" = "高温保護が作動しました";
+"Not needed yet" = "まだ必要ありません";
+"Earned. %@" = "獲得済み。%@";

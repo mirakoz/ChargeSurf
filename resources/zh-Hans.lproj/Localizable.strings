@@ -233,3 +233,25 @@
 "Off" = "关";
 "Charges to 100% once, then goes back to the surfing range." = "充电至 100% 一次，然后回到冲浪范围。";
 "Turns ChargeSurf's charge limit on or off." = "打开或关闭 ChargeSurf 的充电上限。";
+
+/* Badges */
+"Badges" = "徽章";
+"%d of %d" = "%d / %d";
+"Since %@: %@ in the range instead of near 100%%." = "自 %@ 起：%@ 在范围内，而不是接近 100%%。";
+"First wave" = "第一道浪";
+"1 hour in the range" = "在范围内 1 小时";
+"Steady week" = "稳定的一周";
+"%@+ in the range for a week" = "一周内 %@ 以上在范围内";
+"Best week so far: %@" = "目前最佳一周：%@";
+"Seven in a row" = "连续七天";
+"7 days in a row at %@+" = "连续 7 天达到 %@ 以上";
+"%d / 7 days in a row" = "连续 %d / 7 天";
+"100 hours" = "100 小时";
+"100 hours in the range" = "在范围内 100 小时";
+"500 hours" = "500 小时";
+"500 hours in the range" = "在范围内 500 小时";
+"%@ / %@ h" = "%@ / %@ 小时";
+"Cool head" = "冷静";
+"Heat protection stepped in" = "高温保护已介入";
+"Not needed yet" = "暂时不需要";
+"Earned. %@" = "已获得。%@";

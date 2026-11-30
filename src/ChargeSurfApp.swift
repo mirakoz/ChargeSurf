@@ -264,7 +264,60 @@ struct DayStats: Codable, Equatable {
     var battery = 0.0       // seconds on battery
     var cycles: Int?        // battery cycle count, last reading of the day
     var health: Int?        // maximum capacity in %, last reading of the day
+    var heat: Double?       // seconds in heat protection (on adapter); counted since 0.2.3
     var adapter: Double { inRange + high + other }
+}
+
+/// A milestone on the Stats page. Every badge is counted from the recorded days; none is an estimate.
+struct Badge: Identifiable {
+    let id: String, symbol: String, title: String, detail: String
+    let earned: Bool, progress: Double    // 0...1, for the ones not earned yet
+
+    /// Days (oldest first) with at least half an hour on adapter power, and whether 80% of it was in the range.
+    static func goodDays(_ all: [String: DayStats]) -> [Bool] {
+        all.keys.sorted().compactMap { k in
+            let d = all[k]!
+            return d.adapter >= 1800 ? d.inRange / d.adapter >= 0.8 : nil
+        }
+    }
+
+    static func all(_ stats: [String: DayStats]) -> [Badge] {
+        let days = stats.keys.sorted().map { stats[$0]! }
+        let inRangeH = days.reduce(0) { $0 + $1.inRange } / 3600
+        var best = 0, run = 0
+        for good in goodDays(stats) { run = good ? run + 1 : 0; best = max(best, run) }
+        var bestWeek = 0.0           // best share in range over 7 calendar days with 3+ hours plugged in
+        let keys = stats.keys.sorted()
+        if let first = keys.first.flatMap({ k -> Date? in let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; return f.date(from: k) }) {
+            var day = first
+            while day <= Date() {
+                let w = StatsSummary(stats, days: 7, now: day)
+                if w.adapter >= 3 * 3600 { bestWeek = max(bestWeek, w.inRange / w.adapter) }
+                day = Calendar.current.date(byAdding: .day, value: 1, to: day) ?? Date.distantFuture
+            }
+        }
+        let heat = days.contains { ($0.heat ?? 0) > 0 }
+        func hours(_ goal: Double) -> (Bool, Double, String) {
+            (inRangeH >= goal, min(inRangeH / goal, 1), L("%@ / %@ h", Int(inRangeH).formatted(), Int(goal).formatted()))
+        }
+        let h1 = hours(1), h100 = hours(100), h500 = hours(500)
+        return [
+            Badge(id: "first", symbol: "water.waves", title: L("First wave"),
+                  detail: h1.0 ? L("1 hour in the range") : h1.2, earned: h1.0, progress: h1.1),
+            Badge(id: "week", symbol: "calendar", title: L("Steady week"),
+                  detail: bestWeek >= 0.9 ? L("%@+ in the range for a week", pct(90)) : L("Best week so far: %@", pct(Int(bestWeek * 100))),
+                  earned: bestWeek >= 0.9, progress: min(bestWeek / 0.9, 1)),
+            Badge(id: "streak", symbol: "repeat", title: L("Seven in a row"),
+                  detail: best >= 7 ? L("7 days in a row at %@+", pct(80)) : L("%d / 7 days in a row", best),
+                  earned: best >= 7, progress: min(Double(best) / 7, 1)),
+            Badge(id: "h100", symbol: "sailboat.fill", title: L("100 hours"),
+                  detail: h100.0 ? L("100 hours in the range") : h100.2, earned: h100.0, progress: h100.1),
+            Badge(id: "h500", symbol: "flag.checkered", title: L("500 hours"),
+                  detail: h500.0 ? L("500 hours in the range") : h500.2, earned: h500.0, progress: h500.1),
+            Badge(id: "heat", symbol: "thermometer.snowflake", title: L("Cool head"),
+                  detail: heat ? L("Heat protection stepped in") : L("Not needed yet"), earned: heat, progress: 0),
+        ]
+    }
 }
 
 /// One JSON file with a year of days, keyed "yyyy-MM-dd" in local time.
@@ -791,6 +844,7 @@ final class Model: ObservableObject {
         } else {
             d.other += dt
         }
+        if power != .battery && status["mode"] == "heat_protection" { d.heat = (d.heat ?? 0) + dt }
         if let c = cycles { d.cycles = c }
         if let h = health?.maxCapacity { d.health = h }
         stats[key] = d
@@ -1103,7 +1157,8 @@ final class Model: ObservableObject {
             let high = i % 9 == 4 ? 2.2 * 3600 : 0          // a top-up before a trip
             let other = plugged * 0.04
             demo[StatsLog.key(day)] = DayStats(inRange: plugged - other - high, high: high, other: other,
-                                               battery: (weekend ? 4 : 2.5) * 3600, cycles: 142 - i / 3, health: i > 20 ? 97 : 96)
+                                               battery: (weekend ? 4 : 2.5) * 3600, cycles: 142 - i / 3, health: i > 20 ? 97 : 96,
+                                               heat: i == 12 ? 1800 : nil)
         }
         stats = demo
         if name == "fullby" {
@@ -1684,6 +1739,10 @@ struct StatsPage: View {
 
             Divider()
 
+            BadgesView(stats: m.stats)
+
+            Divider()
+
             if s.inRangeShare != nil {
                 let card = ShareCard(summary: s, period: period, lower: m.settings.lower, upper: m.settings.upper,
                                      health: m.health?.maxCapacity)
@@ -1704,6 +1763,57 @@ struct StatsPage: View {
                 }
                 .controlSize(.regular)
                 .onChange(of: period) { _, _ in copied = false }
+            }
+        }
+    }
+}
+
+/// Milestones counted from the recorded days, two to a row.
+struct BadgesView: View {
+    let stats: [String: DayStats]
+    private let hc = HighContrast()
+    var body: some View {
+        let badges = Badge.all(stats)
+        let since = stats.keys.sorted().first.flatMap { k -> Date? in let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; return f.date(from: k) }
+        let inRange = stats.values.reduce(0) { $0 + $1.inRange }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(L("Badges")).font(.callout.weight(.semibold))
+                Spacer()
+                Text(L("%d of %d", badges.filter(\.earned).count, badges.count)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            }
+            if let since, inRange >= 3600 {
+                Text(L("Since %@: %@ in the range instead of near 100%%.", since.formatted(.dateTime.day().month(.abbreviated)), hours(inRange)))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                ForEach(badges) { b in
+                    HStack(spacing: 8) {
+                        ZStack {
+                            Circle().fill(b.earned ? Color.sea.opacity(0.18) : Color.primary.opacity(hc.on ? 0.14 : 0.06))
+                            if !b.earned && b.progress > 0 {
+                                Circle().trim(from: 0, to: b.progress)
+                                    .stroke(Color.sea.opacity(0.7), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                                    .rotationEffect(.degrees(-90))
+                            }
+                            Image(systemName: b.symbol).font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(b.earned ? Color.sea : Color.secondary)
+                        }
+                        .frame(width: 30, height: 30)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(b.title).font(.caption.weight(.semibold)).foregroundStyle(b.earned ? .primary : .secondary)
+                                .lineLimit(1).minimumScaleFactor(0.8)
+                            Text(b.detail).font(.caption2).foregroundStyle(.secondary)
+                                .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(6)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(hc.on ? 0.08 : 0.03)))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(b.title)
+                    .accessibilityValue(b.earned ? L("Earned. %@", b.detail) : b.detail)
+                }
             }
         }
     }
