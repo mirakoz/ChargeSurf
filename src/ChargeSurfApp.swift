@@ -13,24 +13,9 @@ import IOKit
 import IOKit.ps
 import SwiftUI
 import UserNotifications
+import WidgetKit
 
-let configPath = "/Library/Application Support/ChargeSurf/config"
-let statusPath = "/Library/Application Support/ChargeSurf/status"
 let logPath = "/Library/Logs/ChargeSurf.log"
-let configNotification = "io.github.mirakoz.chargesurf.config"
-
-func L(_ key: String) -> String { NSLocalizedString(key, comment: "") }
-func L(_ key: String, _ args: CVarArg...) -> String { String(format: NSLocalizedString(key, comment: ""), arguments: args) }
-/// The language ChargeSurf runs in (the system language, if ChargeSurf has it; otherwise English).
-let appLanguage = Bundle.main.preferredLocalizations.first ?? "en"
-/// Percent as the app's language writes it: "%80" in Turkish, "80 %" in French, German and Russian.
-func pct(_ n: Int) -> String {
-    switch appLanguage {
-    case "tr": return "%\(n)"
-    case "fr", "de", "ru": return "\(n)\u{202F}%"
-    default: return "\(n)%"
-    }
-}
 
 /// "≈ 1 h 5 min" / "≈ 25 min" (localized).
 func duration(_ minutes: Int) -> String {
@@ -93,15 +78,6 @@ struct Settings: Equatable {
     }
 }
 
-func readKeyValues(_ path: String) -> [String: String] {
-    guard let s = try? String(contentsOfFile: path, encoding: .utf8) else { return [:] }
-    var d: [String: String] = [:]
-    for line in s.split(separator: "\n") where !line.hasPrefix("#") {
-        let p = line.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
-        if p.count == 2 { d[p[0]] = p[1] }
-    }
-    return d
-}
 
 // MARK: - Menu bar display preferences (per user, app only)
 
@@ -719,6 +695,10 @@ final class Model: ObservableObject {
     private var lastStatsTick: Double?
     private var lastStatsSave = 0.0
     private var lastMode: String?
+    private var widgetSnapshot: WidgetSnapshot?
+    private var widgetState = ""            // mode and adapter at the last widget reload
+    private var widgetPercent: String?
+    private var lastWidgetReload = 0.0
     @Published var cycles: Int?             // battery charge cycles
     @Published var health: BatteryHealth?   // as System Settings shows it
     private var lastHealthRead = 0.0
@@ -756,11 +736,42 @@ final class Model: ObservableObject {
         if live { lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
         readBattery()
         readDevices()
-        if live { recordStats(); updateFullBy() }
+        if live { recordStats(); updateFullBy(); updateWidget() }
         if !editing && Date().timeIntervalSince(lastSave) > 4 {
             let d = readKeyValues(configPath)
             if !d.isEmpty { settings = Settings(d) }
         }
+    }
+
+    /// Keeps the widget current: writes widget.json when its numbers change, and asks
+    /// WidgetKit to reload at once when the mode or the power source changes, otherwise at
+    /// most every 5 minutes for a new percentage (WidgetKit limits reloads per day).
+    /// The Control Center toggles are refreshed with it, so they follow changes made here.
+    private func updateWidget() {
+        let snap = WidgetSnapshot(
+            weekInRange: StatsSummary(stats, days: 7).inRangeShare,
+            devices: devices.prefix(3).map { d in
+                .init(symbol: DeviceCard(d: d).icon, name: d.name,
+                      percent: d.percent ?? d.levels.map(\.value).min(), charging: d.charging ?? false)
+            },
+            health: health?.maxCapacity)
+        var changed = false
+        if snap != widgetSnapshot {
+            widgetSnapshot = snap
+            let url = WidgetSnapshot.url
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if let data = try? JSONEncoder().encode(snap) { try? data.write(to: url, options: .atomic) }
+            changed = true
+        }
+        let state = "\(status["mode"] ?? "") \(status["adapter"] ?? "") \(daemonAlive) \(settings.fullCharge) \(settings.disabled)"
+        let now = Date().timeIntervalSince1970
+        let due = now - lastWidgetReload > 300 && (changed || status["percent"] != widgetPercent)
+        guard state != widgetState || due else { return }
+        widgetState = state
+        widgetPercent = status["percent"]
+        lastWidgetReload = now
+        WidgetCenter.shared.reloadTimelines(ofKind: "ChargeSurfBattery")
+        if #available(macOS 26.0, *) { ControlCenter.shared.reloadAllControls() }   // the toggles' on/off
     }
 
     /// Adds the time since the last refresh to today's totals. Gaps over 15 s (sleep, a stopped
@@ -1118,24 +1129,9 @@ final class Model: ObservableObject {
     var macosLimit: Int { Int(status["macos_limit"] ?? "") ?? -1 }
     var temperature: Double? { Double(status["temperature"] ?? "") }
 
-    var daemonAlive: Bool {
-        guard let z = status["time"] else { return false }
-        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        guard let t = f.date(from: z) else { return false }
-        return Date().timeIntervalSince(t) < Double(max(settings.interval, 30) * 3)
-    }
+    var daemonAlive: Bool { daemonIsAlive(status, interval: settings.interval) }
 
-    var icon: String {
-        if !daemonAlive { return "exclamationmark.triangle" }
-        switch mode {
-        case "sailing": return "sailboat.fill"
-        case "charging": return "bolt.fill"
-        case "heat_protection": return "thermometer.high"
-        case "full_charge": return "battery.100percent.bolt"
-        case "disabled": return "pause.circle"
-        default: return "battery.75percent"
-        }
-    }
+    var icon: String { daemonAlive ? Mode.symbol(mode) : "exclamationmark.triangle" }
 
     /// One word for the text menu bar style, above the percentage.
     var menuWord: String {
@@ -1151,16 +1147,7 @@ final class Model: ObservableObject {
         }
     }
 
-    var modeName: String {
-        switch mode {
-        case "sailing": return L("Sailing")
-        case "charging": return L("Charging")
-        case "heat_protection": return L("Heat protection")
-        case "full_charge": return L("Full charge")
-        case "disabled": return L("Disabled")
-        default: return L("Unknown")
-        }
-    }
+    var modeName: String { Mode.name(mode) }
 
     var modeDetail: String {
         switch mode {
@@ -1267,15 +1254,6 @@ struct BigNumber: View {
     }
 }
 
-extension Color {
-    /// ChargeSurf's sea, from the app icon. It marks sailing, so the mode does not look like
-    /// the system-accent controls next to it.
-    static let sea = Color(nsColor: NSColor(name: nil) { a in
-        a.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.33, green: 0.74, blue: 0.88, alpha: 1)
-            : NSColor(srgbRed: 0.09, green: 0.52, blue: 0.68, alpha: 1)
-    })
-}
 
 // MARK: - Motion
 
@@ -1287,21 +1265,6 @@ let previewTime: Double? = {
 }()
 func motionTime(_ d: Date) -> Double { previewTime ?? d.timeIntervalSinceReferenceDate }
 
-/// A filled sine wave from `baseline` (a fraction of the height) down to the bottom edge.
-struct Wave: Shape {
-    var phase: Double, amplitude: CGFloat, wavelength: CGFloat, baseline: CGFloat
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        let y0 = r.height * baseline
-        p.move(to: CGPoint(x: 0, y: r.height))
-        for x in stride(from: CGFloat(0), through: r.width, by: 2) {
-            p.addLine(to: CGPoint(x: x, y: y0 + CGFloat(sin((Double(x / wavelength) + phase) * 2 * .pi)) * amplitude))
-        }
-        p.addLine(to: CGPoint(x: r.width, y: r.height))
-        p.closeSubpath()
-        return p
-    }
-}
 
 /// The sailboat, rocking gently while ChargeSurf is sailing. Still when Reduce Motion is on.
 /// It only runs while the panel is open, at 30 frames per second.
@@ -1444,14 +1407,7 @@ struct MainPage: View {
     var openSettings: () -> Void
     var openStats: () -> Void = {}
 
-    var accent: Color {
-        switch m.mode {
-        case "heat_protection": return .orange
-        case "disabled": return .gray
-        case "full_charge", "charging": return .green
-        default: return .sea
-        }
-    }
+    var accent: Color { Mode.color(m.mode) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {

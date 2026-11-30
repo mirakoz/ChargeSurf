@@ -228,3 +228,13 @@
 "none" = "yok";
 "Not working yet. Start with step 1." = "Henüz çalışmıyor. 1. adımdan başla.";
 "Protection keeps running when the app is closed." = "Uygulama kapalıyken de koruma çalışmaya devam eder.";
+
+/* Widget */
+"Not responding" = "Yanıt vermiyor";
+"%@ in range this week" = "Bu hafta %@ aralıkta";
+"Battery level, mode and surfing range." = "Pil seviyesi, mod ve surfing aralığı.";
+"Charge protection" = "Şarj koruması";
+"On" = "Açık";
+"Off" = "Kapalı";
+"Charges to 100% once, then goes back to the surfing range." = "Bir kez %100'e şarj eder, sonra surfing aralığına döner.";
+"Turns ChargeSurf's charge limit on or off." = "ChargeSurf'ün şarj limitini açar veya kapatır.";

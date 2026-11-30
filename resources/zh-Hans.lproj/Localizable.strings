@@ -223,3 +223,13 @@
 "none" = "无";
 "Not working yet. Start with step 1." = "尚未工作。请从第 1 步开始。";
 "Protection keeps running when the app is closed." = "关闭 App 后保护仍会继续运行。";
+
+/* Widget */
+"Not responding" = "无响应";
+"%@ in range this week" = "本周 %@ 在范围内";
+"Battery level, mode and surfing range." = "电池电量、模式和冲浪范围。";
+"Charge protection" = "充电保护";
+"On" = "开";
+"Off" = "关";
+"Charges to 100% once, then goes back to the surfing range." = "充电至 100% 一次，然后回到冲浪范围。";
+"Turns ChargeSurf's charge limit on or off." = "打开或关闭 ChargeSurf 的充电上限。";

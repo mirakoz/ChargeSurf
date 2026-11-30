@@ -210,3 +210,13 @@
 "none" = "nenhum";
 "Not working yet. Start with step 1." = "Ainda não está funcionando. Comece pelo passo 1.";
 "Protection keeps running when the app is closed." = "A proteção continua com o app fechado.";
+
+/* Widget */
+"Not responding" = "Não responde";
+"%@ in range this week" = "Nesta semana: %@ na faixa";
+"Battery level, mode and surfing range." = "Nível da bateria, modo e faixa de surfe.";
+"Charge protection" = "Proteção de carga";
+"On" = "Ativada";
+"Off" = "Desativada";
+"Charges to 100% once, then goes back to the surfing range." = "Carrega até 100% uma vez e depois volta à faixa de surfe.";
+"Turns ChargeSurf's charge limit on or off." = "Ativa ou desativa o limite de carga do ChargeSurf.";

@@ -1,9 +1,11 @@
 #!/bin/bash
-# Builds the daemon, the SMC probe tool and the menu bar app into ./build
+# Builds the daemon, the SMC probe tool and the menu bar app (with its widget) into ./build
 # Requires Xcode Command Line Tools (clang, swiftc). Apple Silicon only.
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p build
+VERSION=0.2.2
+BUILD=5
 
 echo "== chargesurfd"
 clang -O2 -Wall -Wextra -fno-objc-arc -framework Foundation -framework IOKit \
@@ -16,7 +18,7 @@ echo "== ChargeSurf.app"
 APP=build/ChargeSurf.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-swiftc -O -parse-as-library -target arm64-apple-macos15 src/ChargeSurfApp.swift -o "$APP/Contents/MacOS/ChargeSurf"
+swiftc -O -parse-as-library -target arm64-apple-macos15 src/ChargeSurfApp.swift src/Shared.swift -o "$APP/Contents/MacOS/ChargeSurf"
 cp -R resources/*.lproj "$APP/Contents/Resources/"
 cp resources/ChargeSurf.icns "$APP/Contents/Resources/"   # rebuilt by docs/icon/make-icon.sh
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -29,16 +31,47 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>ChargeSurf</string>
   <key>CFBundleIconFile</key><string>ChargeSurf</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.2.2</string>
-  <key>CFBundleVersion</key><string>5</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>$BUILD</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array><string>en</string><string>tr</string><string>de</string><string>fr</string><string>es</string><string>pt-BR</string><string>ru</string><string>ja</string><string>ko</string><string>zh-Hans</string></array>
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
+
+echo "== ChargeSurfWidget.appex"
+# The widget extension. It must be linked with the extension entry point (_NSExtensionMain),
+# or it crashes at launch. Its build number carries the build time: macOS caches widget
+# descriptors per version, so a new number makes it pick up changes.
+EXT="$APP/Contents/PlugIns/ChargeSurfWidget.appex"
+mkdir -p "$EXT/Contents/MacOS" "$EXT/Contents/Resources"
+swiftc -O -parse-as-library -application-extension -target arm64-apple-macos15 \
+  src/ChargeSurfWidget.swift src/Shared.swift \
+  -Xlinker -e -Xlinker _NSExtensionMain -o "$EXT/Contents/MacOS/ChargeSurfWidget"
+cp -R resources/*.lproj "$EXT/Contents/Resources/"
+cat > "$EXT/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>io.github.mirakoz.ChargeSurf.Widget</string>
+  <key>CFBundleName</key><string>ChargeSurfWidget</string>
+  <key>CFBundleDisplayName</key><string>ChargeSurf</string>
+  <key>CFBundleExecutable</key><string>ChargeSurfWidget</string>
+  <key>CFBundlePackageType</key><string>XPC!</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>$BUILD.$(date +%s)</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>LSMinimumSystemVersion</key><string>15.0</string>
+  <key>NSExtension</key><dict>
+    <key>NSExtensionPointIdentifier</key><string>com.apple.widgetkit-extension</string>
+  </dict>
+</dict></plist>
+PLIST
 # Ad-hoc sign. Folders synced by iCloud (e.g. ~/Documents) keep re-adding extended
 # attributes that codesign rejects; install-app.sh signs again after copying out of them.
 xattr -cr "$APP"
+codesign --force -s - --entitlements resources/ChargeSurfWidget.entitlements "$EXT" 2>/dev/null &&
 codesign --force -s - "$APP" 2>/dev/null || echo "note: could not sign in this folder (iCloud?); install-app.sh will sign the installed copy"
 echo "built: build/chargesurfd build/smc-probe $APP"

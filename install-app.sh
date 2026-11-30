@@ -9,12 +9,17 @@ if [ -w /Applications ]; then DEST=/Applications; else DEST="$HOME/Applications"
 APP="$DEST/ChargeSurf.app"
 mkdir -p "$DEST" ~/Library/LaunchAgents
 pkill -x ChargeSurf 2>/dev/null || true
+pkill -x ChargeSurfWidget 2>/dev/null || true   # an old widget process would report old descriptors
 # 0.1.0 and early 0.2.0 builds installed to ~/Applications: remove that copy.
 [ "$DEST" = /Applications ] && rm -rf "$HOME/Applications/ChargeSurf.app"
 rm -rf "$APP"
 cp -R build/ChargeSurf.app "$DEST/"
 xattr -cr "$APP"
+# The widget extension is signed first, with its sandbox entitlements, then the app around it.
+codesign --force -s - --entitlements resources/ChargeSurfWidget.entitlements "$APP/Contents/PlugIns/ChargeSurfWidget.appex"
 codesign --force -s - "$APP"
+# Register the new copy so the widget gallery sees the current widget extension.
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP" 2>/dev/null || true
 LABEL=io.github.mirakoz.chargesurf.ui
 PL=~/Library/LaunchAgents/$LABEL.plist
 cat > "$PL" <<PLIST

@@ -210,3 +210,13 @@
 "none" = "нет";
 "Not working yet. Start with step 1." = "Пока не работает. Начните с шага 1.";
 "Protection keeps running when the app is closed." = "Защита работает и при закрытом приложении.";
+
+/* Widget */
+"Not responding" = "Не отвечает";
+"%@ in range this week" = "На этой неделе %@ в диапазоне";
+"Battery level, mode and surfing range." = "Заряд, режим и диапазон серфинга.";
+"Charge protection" = "Защита заряда";
+"On" = "Вкл.";
+"Off" = "Выкл.";
+"Charges to 100% once, then goes back to the surfing range." = "Один раз заряжает до 100 %, затем возвращается к диапазону серфинга.";
+"Turns ChargeSurf's charge limit on or off." = "Включает или выключает ограничение заряда ChargeSurf.";

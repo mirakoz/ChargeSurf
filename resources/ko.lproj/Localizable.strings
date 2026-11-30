@@ -210,3 +210,13 @@
 "none" = "없음";
 "Not working yet. Start with step 1." = "아직 작동하지 않아요. 1단계부터 시작하세요.";
 "Protection keeps running when the app is closed." = "앱을 종료해도 보호 기능은 계속 작동해요.";
+
+/* Widget */
+"Not responding" = "응답 없음";
+"%@ in range this week" = "이번 주 %@ 범위 안";
+"Battery level, mode and surfing range." = "배터리 잔량, 모드, 서핑 범위.";
+"Charge protection" = "충전 보호";
+"On" = "켬";
+"Off" = "끔";
+"Charges to 100% once, then goes back to the surfing range." = "한 번 100%까지 충전한 뒤 서핑 범위로 돌아갑니다.";
+"Turns ChargeSurf's charge limit on or off." = "ChargeSurf의 충전 한도를 켜거나 끕니다.";

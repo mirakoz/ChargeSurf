@@ -210,3 +210,13 @@
 "none" = "なし";
 "Not working yet. Start with step 1." = "まだ動作していません。ステップ1から始めてください。";
 "Protection keeps running when the app is closed." = "アプリを終了しても保護は動作し続けます。";
+
+/* Widget */
+"Not responding" = "応答なし";
+"%@ in range this week" = "今週は%@が範囲内";
+"Battery level, mode and surfing range." = "バッテリー残量、モード、サーフィン範囲。";
+"Charge protection" = "充電保護";
+"On" = "オン";
+"Off" = "オフ";
+"Charges to 100% once, then goes back to the surfing range." = "一度だけ100%まで充電し、その後サーフィン範囲に戻ります。";
+"Turns ChargeSurf's charge limit on or off." = "ChargeSurfの充電上限をオンまたはオフにします。";
