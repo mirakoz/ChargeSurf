@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 APP=build/ChargeSurf.app/Contents/MacOS/ChargeSurf
 SHOTS=$(mktemp -d)
 trap 'rm -rf "${SHOTS:?}"' EXIT
-LOC="-AppleLanguages (en) -AppleLocale en_US"   # English text, decimal points
+LOC="-AppleLanguages (en) -AppleLocale en_US -display.temperatureUnit c"   # English text, decimal points, °C
 for theme in light dark; do
   flag=""; [ "$theme" = dark ] && flag=--dark
   for demo in sailing charging heat battery; do

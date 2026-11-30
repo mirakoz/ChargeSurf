@@ -21,14 +21,34 @@ let configNotification = "io.github.mirakoz.chargesurf.config"
 
 func L(_ key: String) -> String { NSLocalizedString(key, comment: "") }
 func L(_ key: String, _ args: CVarArg...) -> String { String(format: NSLocalizedString(key, comment: ""), arguments: args) }
-let isTurkish = Bundle.main.preferredLocalizations.first == "tr"
-func pct(_ n: Int) -> String { isTurkish ? "%\(n)" : "\(n)%" }
+/// The language ChargeSurf runs in (the system language, if ChargeSurf has it; otherwise English).
+let appLanguage = Bundle.main.preferredLocalizations.first ?? "en"
+/// Percent as the app's language writes it: "%80" in Turkish, "80 %" in French, German and Russian.
+func pct(_ n: Int) -> String {
+    switch appLanguage {
+    case "tr": return "%\(n)"
+    case "fr", "de", "ru": return "\(n)\u{202F}%"
+    default: return "\(n)%"
+    }
+}
 
 /// "≈ 1 h 5 min" / "≈ 25 min" (localized).
 func duration(_ minutes: Int) -> String {
     let m = max(minutes, 1)
     return m >= 60 ? L("%d h %d min", m / 60, m % 60) : L("%d min", m)
 }
+/// Fahrenheit if chosen in Settings, or automatically where the region uses US units.
+/// Only the display changes; the settings file and the daemon always use °C.
+var useFahrenheit: Bool {
+    switch UserDefaults.standard.string(forKey: Pref.tempUnit) ?? "" {
+    case "f": return true
+    case "c": return false
+    default: return Locale.current.measurementSystem == .us
+    }
+}
+func temp(_ c: Int) -> String { useFahrenheit ? "\(Int((Double(c) * 9 / 5 + 32).rounded())) °F" : "\(c) °C" }
+func temp(_ c: Double) -> String { useFahrenheit ? fmt(c * 9 / 5 + 32, "°F", digits: 1) : fmt(c, "°C", digits: 1) }
+
 /// Compact form for the menu bar: "3:05".
 func compactDuration(_ minutes: Int) -> String { String(format: "%d:%02d", max(minutes, 0) / 60, max(minutes, 0) % 60) }
 
@@ -89,6 +109,7 @@ enum Pref {
     static let timeOnBattery = "menubar.timeOnBattery"
     static let timeCharging = "menubar.timeCharging"
     static let style = "menubar.style"              // "icon" or "text"
+    static let tempUnit = "display.temperatureUnit" // "" (automatic), "c" or "f"
     static let onboardingDone = "onboarding.done"
     static let chargeRate = "battery.chargeRateMA"
     static let tab = "panel.tab"
@@ -1254,6 +1275,7 @@ struct Row<Trailing: View>: View {
 
 struct MainPage: View {
     @EnvironmentObject var m: Model
+    @AppStorage(Pref.tempUnit) private var tempUnit = ""    // redraw when the unit changes
     var openSettings: () -> Void
 
     var accent: Color {
@@ -1276,7 +1298,7 @@ struct MainPage: View {
                         Label(tt, systemImage: "clock").font(.caption).foregroundStyle(.secondary)
                     }
                     if let t = m.temperature {
-                        Label(String(format: "%.1f °C", t), systemImage: "thermometer.medium")
+                        Label(temp(t), systemImage: "thermometer.medium")
                             .font(.caption).foregroundStyle(t >= Double(m.settings.heatStop) ? .orange : .secondary)
                     }
                     let health = [m.health?.maxCapacity.map { L("Health %@", pct($0)) }, m.cycles.map { L("%d cycles", $0) }].compactMap { $0 }
@@ -1366,7 +1388,7 @@ struct MainPage: View {
                 .toggleStyle(AppSwitchStyle()).controlSize(.small)
                 if m.settings.heatEnabled {
                     HStack(spacing: 4) {
-                        Text(L("Pauses at %d °C, resumes at %d °C", m.settings.heatStop, m.settings.heatResume))
+                        Text(L("Pauses at %@, resumes at %@", temp(m.settings.heatStop), temp(m.settings.heatResume)))
                             .foregroundStyle(.secondary).monospacedDigit()
                         Button(L("Change"), action: openSettings).buttonStyle(.link)
                     }
@@ -1431,6 +1453,7 @@ struct SettingsPage: View {
     @AppStorage(Pref.timeCharging) private var showTimeCharging = false
     @AppStorage(Pref.notifyFull) private var notifyFull = true
     @AppStorage(Pref.style) private var menuStyle = "icon"
+    @AppStorage(Pref.tempUnit) private var tempUnit = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -1473,7 +1496,17 @@ struct SettingsPage: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 Text(L("Charge control")).font(.callout.weight(.semibold))
-                Row(title: L("Heat protection")) { Text("\(m.settings.heatStop) °C").monospacedDigit() }
+                HStack {
+                    Text(L("Temperature unit")).font(.callout)
+                    Spacer()
+                    Picker(L("Temperature unit"), selection: $tempUnit) {
+                        Text(L("Automatic")).tag("")
+                        Text("°C").tag("c")
+                        Text("°F").tag("f")
+                    }
+                    .pickerStyle(.menu).labelsHidden().fixedSize()
+                }
+                Row(title: L("Heat protection")) { Text(temp(m.settings.heatStop)).monospacedDigit() }
                 Slider(value: Binding(get: { Double(m.settings.heatStop) }, set: { m.settings.heatStop = Int($0.rounded()) }),
                        in: 28...45) { editing in
                     m.editing = editing
@@ -1481,13 +1514,13 @@ struct SettingsPage: View {
                 }
                 .controlSize(.small)
                 .accessibilityLabel(L("Stop charging at"))
-                .accessibilityValue("\(m.settings.heatStop) °C")
-                Text(L("Pauses at %d °C, resumes at %d °C", m.settings.heatStop, m.settings.heatResume)).font(.caption).foregroundStyle(.secondary)
+                .accessibilityValue(temp(m.settings.heatStop))
+                Text(L("Pauses at %@, resumes at %@", temp(m.settings.heatStop), temp(m.settings.heatResume))).font(.caption).foregroundStyle(.secondary)
                 Row(title: L("macOS limit")) {
                     Text(m.macosLimit > 0 ? pct(m.macosLimit) : "–").monospacedDigit()
                 }
                 Text(L("The Charge Limit that ChargeSurf has set in macOS right now."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
 
             Divider()
@@ -1795,11 +1828,11 @@ struct DeviceCard: View {
             }
             Group {
                 if !buds.isEmpty {
-                    HStack(spacing: 16) {
+                    HStack(spacing: 12) {
                         ForEach(buds, id: \.label) { l in
-                            HStack(spacing: 6) {
+                            HStack(spacing: 5) {
                                 LevelRing(value: l.value, icon: l.label == L("Left") ? symbol("airpodpro.left", "airpod.left", "airpods") : symbol("airpodpro.right", "airpod.right", "airpods"), size: 24)
-                                Text("\(l.label) \(pct(l.value))").font(.caption).monospacedDigit()
+                                Text("\(l.label) \(pct(l.value))").font(.caption).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
                             }
                         }
                     }
@@ -1971,11 +2004,10 @@ struct MenuBarLabel: View {
 /// as one template image so the menu bar colors it (yellow in Low Power Mode). A MenuBarExtra
 /// label cannot stack two lines of text itself.
 func stackedLabel(top: String, bottom: String, color: NSColor?) -> NSImage {
-    let center = NSMutableParagraphStyle()
-    center.alignment = .center
+    let cjk = appLanguage.hasPrefix("zh") || appLanguage == "ja" || appLanguage == "ko"   // too fine at 7.5 pt
     let ink = color ?? .black
     let t = NSAttributedString(string: top, attributes: [
-        .font: NSFont.systemFont(ofSize: 7.5, weight: .semibold), .kern: 0.5, .foregroundColor: ink])
+        .font: NSFont.systemFont(ofSize: cjk ? 9 : 7.5, weight: .semibold), .kern: cjk ? 0 : 0.5, .foregroundColor: ink])
     let b = NSAttributedString(string: bottom, attributes: [
         .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold), .foregroundColor: ink])
     let ts = t.size(), bs = b.size()
@@ -2048,7 +2080,7 @@ struct OnboardingView: View {
             GuideStep(number: 3, icon: "xmark.app", title: L("Quit other charge limiters"),
                       text: L("AlDente, batt and similar tools change the same limit. Quit them and remove them (including their helper) before using ChargeSurf."))
             GuideStep(number: 4, icon: "globe", title: L("Language"),
-                      text: L("ChargeSurf follows your system language (English or Turkish). You can pick a language for ChargeSurf alone under Language & Region > Applications."),
+                      text: L("ChargeSurf follows your system language. You can pick a language for ChargeSurf alone under Language & Region > Applications."),
                       button: (L("Open Language & Region"), "x-apple.systempreferences:com.apple.Localization-Settings.extension"))
             GuideStep(number: 5, icon: "checkmark.circle", title: L("Check that it works"),
                       text: L("Click the icon in the menu bar. The panel should show a mode (for example Sailing) and \"macOS limit\" at the bottom. If it says the background service is not responding, run sudo ./install.sh again."))
