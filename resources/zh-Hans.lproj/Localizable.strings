@@ -222,3 +222,4 @@
 "Working: %@, macOS limit %@." = "正在工作：%@，macOS 限制 %@。";
 "none" = "无";
 "Not working yet. Start with step 1." = "尚未工作。请从第 1 步开始。";
+"Protection keeps running when the app is closed." = "关闭 App 后保护仍会继续运行。";

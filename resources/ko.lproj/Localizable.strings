@@ -209,3 +209,4 @@
 "Working: %@, macOS limit %@." = "작동 중: %@, macOS 한도 %@.";
 "none" = "없음";
 "Not working yet. Start with step 1." = "아직 작동하지 않아요. 1단계부터 시작하세요.";
+"Protection keeps running when the app is closed." = "앱을 종료해도 보호 기능은 계속 작동해요.";

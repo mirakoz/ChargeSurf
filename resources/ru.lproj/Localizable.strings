@@ -209,3 +209,4 @@
 "Working: %@, macOS limit %@." = "Работает: %@, предел macOS %@.";
 "none" = "нет";
 "Not working yet. Start with step 1." = "Пока не работает. Начните с шага 1.";
+"Protection keeps running when the app is closed." = "Защита работает и при закрытом приложении.";

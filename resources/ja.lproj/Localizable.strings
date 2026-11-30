@@ -209,3 +209,4 @@
 "Working: %@, macOS limit %@." = "動作中：%@、macOSの上限 %@。";
 "none" = "なし";
 "Not working yet. Start with step 1." = "まだ動作していません。ステップ1から始めてください。";
+"Protection keeps running when the app is closed." = "アプリを終了しても保護は動作し続けます。";

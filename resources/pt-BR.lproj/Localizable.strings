@@ -209,3 +209,4 @@
 "Working: %@, macOS limit %@." = "Funcionando: %@, limite do macOS %@.";
 "none" = "nenhum";
 "Not working yet. Start with step 1." = "Ainda não está funcionando. Comece pelo passo 1.";
+"Protection keeps running when the app is closed." = "A proteção continua com o app fechado.";

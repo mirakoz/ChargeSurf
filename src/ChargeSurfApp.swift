@@ -2012,6 +2012,13 @@ struct SettingsPage: View {
                     NSWorkspace.shared.open(URL(string: "https://github.com/mirakoz/ChargeSurf")!)
                 }
             }
+
+            HStack {
+                Text(L("Protection keeps running when the app is closed."))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Button(L("Quit ChargeSurf")) { NSApp.terminate(nil) }.controlSize(.small)
+            }
         }
     }
 }
@@ -2346,22 +2353,13 @@ struct DevicesPage: View {
 struct PanelFooter<Leading: View>: View {
     var openSettings: () -> Void
     @ViewBuilder var leading: Leading
-    @Environment(\.openWindow) private var openWindow
     var body: some View {
         HStack(spacing: 10) {
             leading
             Spacer()
-            Menu {
-                Button(L("Settings…"), action: openSettings).keyboardShortcut(",", modifiers: .command)
-                Button(L("Setup guide")) { openWindow(id: "onboarding"); NSApp.activate(ignoringOtherApps: true) }
-                Button(L("Project page and bug reports")) { NSWorkspace.shared.open(URL(string: "https://github.com/mirakoz/ChargeSurf")!) }
-                Divider()
-                Button(L("Quit ChargeSurf")) { NSApp.terminate(nil) }.keyboardShortcut("q", modifiers: .command)
-            } label: {
-                Image(systemName: "ellipsis.circle")
-            }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            .help(L("More")).accessibilityLabel(L("More"))
+            Button(action: openSettings) { Image(systemName: "gearshape") }
+                .buttonStyle(.borderless)
+                .help(L("Settings") + " (⌘,)").accessibilityLabel(L("Settings"))
         }
     }
 }
