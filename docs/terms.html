@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChargeSurf Terms of Use</title>
+<meta name="description" content="ChargeSurf is free, open-source software under the GPL-2.0, provided as is and without warranty. Read before installing.">
+<link rel="canonical" href="https://mirakoz.github.io/ChargeSurf/terms.html">
+<link rel="icon" href="images/icon.png">
+<style>
+  :root { --bg:#f6f8fa; --card:#ffffff; --text:#1f2328; --muted:#59636e; --line:#d1d9e0; --accent:#0b6e8f; --sea:#1fa84a; --code:#eef2f5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --card:#151b23; --text:#e6edf3; --muted:#9198a1; --line:#30363d; --accent:#4cc3e6; --sea:#5be07a; --code:#1c2330; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .wrap { max-width:880px; margin:0 auto; padding:0 16px; }
+  header { background:linear-gradient(160deg,#1e8fb3,#0b2545); color:#fff; padding:56px 0 48px; }
+  header .wrap { display:flex; gap:28px; align-items:center; flex-wrap:wrap; }
+  header img { width:128px; height:128px; }
+  h1 { margin:0 0 8px; font-size:clamp(28px,5vw,42px); line-height:1.15; }
+  header p { margin:0 0 20px; color:#d6eef6; max-width:560px; }
+  .btn { display:inline-block; padding:10px 18px; border-radius:8px; font-weight:600; text-decoration:none; margin:0 8px 8px 0; }
+  .btn.primary { background:#fff; color:#0b2545; }
+  .btn.ghost { border:1px solid rgba(255,255,255,.6); color:#fff; }
+  main section { padding:36px 0 8px; }
+  h2 { font-size:26px; margin:0 0 14px; }
+  h3 { font-size:18px; margin:22px 0 6px; }
+  img.shot { width:100%; height:auto; border-radius:12px; border:1px solid var(--line); background:var(--card); }
+  ul { padding-left:22px; }
+  table { width:100%; border-collapse:collapse; font-size:15px; background:var(--card); }
+  th, td { text-align:left; padding:9px 10px; border:1px solid var(--line); vertical-align:top; }
+  .scroll { overflow-x:auto; }
+  pre { background:var(--code); padding:14px; border-radius:8px; overflow-x:auto; font-size:14px; }
+  a { color:var(--accent); }
+  .warn { border-left:4px solid #d4a72c; background:var(--card); padding:12px 16px; border-radius:6px; }
+  footer { color:var(--muted); font-size:14px; padding:40px 0 56px; }
+</style>
+</head>
+<body>
+<header><div class="wrap"><div><h1>ChargeSurf Terms of Use</h1><p><a class="btn ghost" href="./">ChargeSurf home</a></p></div></div></header>
+<main class="wrap">
+<section>
+<p><em>Last updated: 30 November 2026</em></p>
+<h2>License</h2>
+<p>ChargeSurf is free software under the <a href="https://github.com/mirakoz/ChargeSurf/blob/main/LICENSE">GNU General Public License v2.0</a>. You may use, study, change and share it under that license.</p>
+<h2>No warranty</h2>
+<p>ChargeSurf is experimental and provided "as is", without warranty of any kind, as stated in the GPL-2.0. It changes how your Mac charges its battery through a private macOS mechanism that Apple can change in any update. You use it at your own risk.</p>
+<h2>What it changes on your Mac</h2>
+<p>The installer adds a background service that runs as root and adjusts macOS's own charge limit, and may schedule a short wake for the "Full by" top-up. <code>sudo ./uninstall.sh</code> removes it and releases the macOS charge limit.</p>
+<h2>Downloads</h2>
+<p>The only official sources are <a href="https://github.com/mirakoz/ChargeSurf">github.com/mirakoz/ChargeSurf</a> (source and releases) and the Homebrew tap <code>mirakoz/tap</code>. The prebuilt zip is not signed or notarized by Apple.</p>
+<h2>Trademarks</h2>
+<p>ChargeSurf is not affiliated with Apple, AppHouseKitchen (AlDente) or the batt project. Mac, MacBook and macOS are trademarks of Apple Inc.</p>
+<h2>Contact</h2>
+<p>Bug reports and questions: <a href="https://github.com/mirakoz/ChargeSurf/issues">GitHub issues</a>.</p>
+</section>
+</main>
+<footer class="wrap">
+  ChargeSurf is free software under the <a href="https://github.com/mirakoz/ChargeSurf/blob/main/LICENSE">GPL-2.0</a>. <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Use</a>
+</footer>
+</body>
+</html>
