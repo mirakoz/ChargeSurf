@@ -621,6 +621,8 @@ final class Model: ObservableObject {
     @Published var samples: [PowerSample] = []
     @Published var devices: [ChargedDevice] = []
     @Published var lowPowerMode = false     // macOS Low Power Mode is active right now
+    @Published var celebration: Date?       // start of the sail-across animation
+    private var lastMode: String?
     @Published var cycles: Int?             // battery charge cycles
     @Published var health: BatteryHealth?   // as System Settings shows it
     private var lastHealthRead = 0.0
@@ -649,12 +651,26 @@ final class Model: ObservableObject {
 
     func refresh() {
         status = readKeyValues(statusPath)
+        // Reached the upper limit (charging -> sailing) or finished a top-up (full_charge -> sailing).
+        if live, let mode = status["mode"] {
+            if mode == "sailing", let old = lastMode, old == "charging" || old == "full_charge" { celebrate() }
+            lastMode = mode
+        }
         if live { lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
         readBattery()
         readDevices()
         if !editing && Date().timeIntervalSince(lastSave) > 4 {
             let d = readKeyValues(configPath)
             if !d.isEmpty { settings = Settings(d) }
+        }
+    }
+
+    func celebrate() {
+        let d = Date()
+        celebration = d
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(SailAcross.duration + 0.3))
+            if self?.celebration == d { self?.celebration = nil }
         }
     }
 
@@ -1050,30 +1066,161 @@ struct BigNumber: View {
     }
 }
 
-struct RangeBar: View {
-    let lower: Int, upper: Int, percent: Int, color: Color
+extension Color {
+    /// ChargeSurf's sea, from the app icon. It marks sailing, so the mode does not look like
+    /// the system-accent controls next to it.
+    static let sea = Color(nsColor: NSColor(name: nil) { a in
+        a.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor(srgbRed: 0.33, green: 0.74, blue: 0.88, alpha: 1)
+            : NSColor(srgbRed: 0.09, green: 0.52, blue: 0.68, alpha: 1)
+    })
+}
+
+// MARK: - Motion
+
+/// Clock for the animations. --preview --t <seconds> freezes it, so frames can be rendered one by one.
+let previewTime: Double? = {
+    let a = CommandLine.arguments
+    guard let i = a.firstIndex(of: "--t"), i + 1 < a.count else { return nil }
+    return Double(a[i + 1])
+}()
+func motionTime(_ d: Date) -> Double { previewTime ?? d.timeIntervalSinceReferenceDate }
+
+/// A filled sine wave from `baseline` (a fraction of the height) down to the bottom edge.
+struct Wave: Shape {
+    var phase: Double, amplitude: CGFloat, wavelength: CGFloat, baseline: CGFloat
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let y0 = r.height * baseline
+        p.move(to: CGPoint(x: 0, y: r.height))
+        for x in stride(from: CGFloat(0), through: r.width, by: 2) {
+            p.addLine(to: CGPoint(x: x, y: y0 + CGFloat(sin((Double(x / wavelength) + phase) * 2 * .pi)) * amplitude))
+        }
+        p.addLine(to: CGPoint(x: r.width, y: r.height))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// The sailboat, rocking gently while ChargeSurf is sailing. Still when Reduce Motion is on.
+/// It only runs while the panel is open, at 30 frames per second.
+struct BobbingBoat: View {
+    var active = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        if active && !reduceMotion {
+            TimelineView(.animation(minimumInterval: 1 / 30)) { tl in
+                let t = motionTime(tl.date)
+                Image(systemName: "sailboat.fill")
+                    .rotationEffect(.degrees(sin(t * 2 * .pi / 3.2) * 5), anchor: .bottom)
+                    .offset(y: sin(t * 2 * .pi / 2.6) * 1.2)
+            }
+        } else {
+            Image(systemName: "sailboat.fill")
+        }
+    }
+}
+
+/// The celebration: waves rise from the bottom of the panel and a sailboat crosses them.
+/// Shown when the battery reaches the upper limit and starts sailing, when a top-up finishes,
+/// and when the mode icon is clicked. Skipped entirely with Reduce Motion.
+struct SailAcross: View {
+    let start: Date
+    static let duration = 3.2
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static func ease(_ p: Double) -> Double { p < 0.5 ? 2 * p * p : 1 - pow(-2 * p + 2, 2) / 2 }
+
+    var body: some View {
+        if !reduceMotion {
+            TimelineView(.animation(minimumInterval: 1 / 60)) { tl in
+                let e = motionTime(tl.date) - start.timeIntervalSinceReferenceDate
+                let p = e / Self.duration
+                GeometryReader { g in
+                    if p >= 0 && p <= 1 {
+                        let rise = min(1, min(p, 1 - p) * 5)          // in, hold, out
+                        ZStack {
+                            Wave(phase: e * 0.5, amplitude: 3, wavelength: 80, baseline: 0.5)
+                                .fill(Color.sea.opacity(0.16))
+                            Image(systemName: "sailboat.fill").font(.title).foregroundStyle(Color.sea)
+                                .rotationEffect(.degrees(sin(e * 4.5) * 7), anchor: .bottom)
+                                .position(x: -24 + (g.size.width + 48) * Self.ease(p),
+                                          y: g.size.height * 0.62 - 13 + sin(e * 3.6) * 2)
+                            Wave(phase: -e * 0.8 + 0.3, amplitude: 4, wavelength: 105, baseline: 0.64)
+                                .fill(Color.sea.opacity(0.3))
+                        }
+                        .offset(y: (1 - rise) * g.size.height)
+                    }
+                }
+            }
+            .frame(height: 72)
+            .clipped()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+/// The surfing range as one control: drag the two handles to set the lower and the upper
+/// limit; the sailboat marks the current charge. With keyboard navigation on, Tab focuses a
+/// handle and the arrow keys move it by 1%.
+struct RangeSlider: View {
+    @EnvironmentObject var m: Model
+    let color: Color
+    enum Handle: Hashable { case lower, upper }
+    @FocusState private var focus: Handle?
     private let hc = HighContrast()
+    private let knob: CGFloat = 18
+
+    func value(_ h: Handle) -> Int { h == .lower ? m.settings.lower : m.settings.upper }
+    func set(_ h: Handle, _ v: Int) {
+        if h == .lower { m.settings.lower = min(max(v, 10), m.settings.upper - 5) }
+        else { m.settings.upper = min(max(v, m.settings.lower + 5, 20), 99) }
+    }
+    func step(_ h: Handle, _ d: Int) { set(h, value(h) + d); m.save() }
 
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width
-            let x = w * CGFloat(min(max(percent, 0), 100)) / 100
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(hc.on ? 0.25 : 0.08)).frame(height: 8)
-                Capsule().fill(color.opacity(hc.on ? 0.75 : 0.35))
-                    .frame(width: w * CGFloat(upper - lower) / 100, height: 8)
-                    .offset(x: w * CGFloat(lower) / 100)
-                Circle().fill(Color(nsColor: .windowBackgroundColor))
-                    .overlay(Circle().strokeBorder(color, lineWidth: 3))
-                    .frame(width: 14, height: 14)
-                    .offset(x: min(max(x - 7, 0), w - 14))
+            let w = g.size.width - knob
+            let x = { (v: Int) -> CGFloat in knob / 2 + w * CGFloat(min(max(v, 0), 100)) / 100 }
+            let lo = x(m.settings.lower), hi = x(m.settings.upper)
+            ZStack {
+                BobbingBoat(active: m.mode == "sailing").imageScale(.small).foregroundStyle(Color.sea)
+                    .position(x: x(m.percent), y: 7)
+                    .accessibilityLabel(L("Battery at %@", pct(m.percent)))
+                Capsule().fill(Color.primary.opacity(hc.on ? 0.25 : 0.1))
+                    .frame(width: g.size.width - 4, height: 6).position(x: g.size.width / 2, y: 26)
+                    .accessibilityHidden(true)
+                Capsule().fill(color.opacity(hc.on ? 0.85 : 0.5))
+                    .frame(width: max(hi - lo, 6), height: 6).position(x: (lo + hi) / 2, y: 26)
+                    .accessibilityHidden(true)
+                ForEach([Handle.lower, .upper], id: \.self) { h in
+                    Circle().fill(Color.white)
+                        .shadow(color: .black.opacity(0.3), radius: 1, y: 0.5)
+                        .overlay(Circle().strokeBorder(focus == h ? Color.accentColor : Color.black.opacity(hc.on ? 0.5 : 0.12),
+                                                       lineWidth: focus == h ? 2 : 0.5))
+                        .frame(width: knob, height: knob)
+                        .contentShape(Circle().inset(by: -6))
+                        .position(x: x(value(h)), y: 26)
+                        .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("surf"))
+                            .onChanged { d in m.editing = true; set(h, Int(((d.location.x - knob / 2) / w * 100).rounded())) }
+                            .onEnded { _ in m.editing = false; m.save() })
+                        .focusable().focused($focus, equals: h).focusEffectDisabled()
+                        .onKeyPress(.leftArrow) { step(h, -1); return .handled }
+                        .onKeyPress(.rightArrow) { step(h, 1); return .handled }
+                        .onKeyPress(.downArrow) { step(h, -1); return .handled }
+                        .onKeyPress(.upArrow) { step(h, 1); return .handled }
+                        .accessibilityElement()
+                        .accessibilityLabel(h == .lower ? L("Lower limit") : L("Upper limit"))
+                        .accessibilityValue(pct(value(h)))
+                        .accessibilityAdjustableAction { d in step(h, d == .increment ? 1 : -1) }
+                }
             }
-            .frame(height: 14)
+            .coordinateSpace(name: "surf")
         }
-        .frame(height: 14)
-        .accessibilityElement(children: .ignore)
+        .frame(height: 36)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(L("Surfing range"))
-        .accessibilityValue(L("%@ to %@, battery at %@", pct(lower), pct(upper), pct(percent)))
     }
 }
 
@@ -1099,22 +1246,8 @@ struct MainPage: View {
         case "heat_protection": return .orange
         case "disabled": return .gray
         case "full_charge", "charging": return .green
-        default: return .accentColor
+        default: return .sea
         }
-    }
-
-    func slider(_ value: Binding<Int>, _ range: ClosedRange<Int>, label: String, unit: @escaping (Int) -> String = pct,
-                clamp: @escaping (Int) -> Int = { $0 }) -> some View {
-        Slider(
-            value: Binding(get: { Double(value.wrappedValue) }, set: { value.wrappedValue = clamp(Int($0.rounded())) }),
-            in: Double(range.lowerBound)...Double(range.upperBound)
-        ) { isEditing in
-            m.editing = isEditing
-            if !isEditing { m.save() }
-        }
-        .controlSize(.small)
-        .accessibilityLabel(label)
-        .accessibilityValue(unit(value.wrappedValue))
     }
 
     var body: some View {
@@ -1147,8 +1280,12 @@ struct MainPage: View {
 
             // Mode card
             HStack(spacing: 10) {
-                Image(systemName: m.icon)
-                    .font(.title3).foregroundStyle(accent).frame(width: 26)
+                Group {
+                    if m.icon == "sailboat.fill" { BobbingBoat() } else { Image(systemName: m.icon) }
+                }
+                .font(.title3).foregroundStyle(accent).frame(width: 26)
+                .contentShape(Rectangle())
+                .onTapGesture { m.celebrate() }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(m.modeName).font(.callout.weight(.semibold))
                     Text(m.modeDetail).font(.caption).foregroundStyle(.secondary)
@@ -1158,6 +1295,7 @@ struct MainPage: View {
             .padding(10)
             .card(accent, 0.1)
             .accessibilityElement(children: .combine)
+            .help(m.macosLimit > 0 ? L("macOS limit %@", pct(m.macosLimit)) : L("No macOS limit"))
 
             // Low Power Mode, offered only on battery
             if m.power == .battery {
@@ -1195,11 +1333,7 @@ struct MainPage: View {
                     Text("\(pct(m.settings.lower)) – \(pct(m.settings.upper))")
                         .font(.callout).monospacedDigit().foregroundStyle(.secondary)
                 }
-                RangeBar(lower: m.settings.lower, upper: m.settings.upper, percent: m.percent, color: accent)
-                Row(title: L("Lower limit")) { Text(pct(m.settings.lower)).monospacedDigit() }
-                slider($m.settings.lower, 0...100, label: L("Lower limit"), clamp: { min(max($0, 10), m.settings.upper - 5) })
-                Row(title: L("Upper limit")) { Text(pct(m.settings.upper)).monospacedDigit() }
-                slider($m.settings.upper, 0...100, label: L("Upper limit"), clamp: { min(max($0, m.settings.lower + 5, 20), 99) })
+                RangeSlider(color: accent)
                 if let mins = m.minutesToCharge(to: m.settings.upper) {
                     Text(L("From %@ to %@: ≈ %@", pct(m.percent), pct(m.settings.upper), duration(mins)))
                         .font(.caption).foregroundStyle(.secondary)
@@ -1216,10 +1350,12 @@ struct MainPage: View {
                 }
                 .toggleStyle(AppSwitchStyle()).controlSize(.small)
                 if m.settings.heatEnabled {
-                    Row(title: L("Stop charging at")) { Text("\(m.settings.heatStop) °C").monospacedDigit() }
-                    slider($m.settings.heatStop, 28...45, label: L("Stop charging at"), unit: { "\($0) °C" })
-                    Text(L("Resumes at %d °C", m.settings.heatResume))
-                        .font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 4) {
+                        Text(L("Pauses at %d °C, resumes at %d °C", m.settings.heatStop, m.settings.heatResume))
+                            .foregroundStyle(.secondary).monospacedDigit()
+                        Button(L("Change"), action: openSettings).buttonStyle(.link)
+                    }
+                    .font(.caption)
                 }
             }
             .disabled(m.settings.disabled)
@@ -1253,10 +1389,7 @@ struct MainPage: View {
                 }
             }
 
-            PanelFooter(openSettings: openSettings) {
-                Text(m.macosLimit > 0 ? L("macOS limit %@", pct(m.macosLimit)) : L("No macOS limit"))
-                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-            }
+            PanelFooter(openSettings: openSettings) { EmptyView() }
         }
     }
 }
@@ -1310,6 +1443,27 @@ struct SettingsPage: View {
                 .font(.caption)
             }
             .toggleStyle(AppSwitchStyle()).controlSize(.small)
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(L("Charge control")).font(.callout.weight(.semibold))
+                Row(title: L("Heat protection")) { Text("\(m.settings.heatStop) °C").monospacedDigit() }
+                Slider(value: Binding(get: { Double(m.settings.heatStop) }, set: { m.settings.heatStop = Int($0.rounded()) }),
+                       in: 28...45) { editing in
+                    m.editing = editing
+                    if !editing { m.save() }
+                }
+                .controlSize(.small)
+                .accessibilityLabel(L("Stop charging at"))
+                .accessibilityValue("\(m.settings.heatStop) °C")
+                Text(L("Pauses at %d °C, resumes at %d °C", m.settings.heatStop, m.settings.heatResume)).font(.caption).foregroundStyle(.secondary)
+                Row(title: L("macOS limit")) {
+                    Text(m.macosLimit > 0 ? pct(m.macosLimit) : "–").monospacedDigit()
+                }
+                Text(L("The Charge Limit that ChargeSurf has set in macOS right now."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
 
             Divider()
 
@@ -1535,18 +1689,27 @@ struct PowerPage: View {
 func symbol(_ names: String...) -> String { names.first { NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil } ?? "circle" }
 
 /// Charge level bar, drawn in SwiftUI so it looks the same in the menu and in README renders.
-struct LevelBar: View {
-    let value: Int
+/// A battery ring around a device glyph, as in the macOS Batteries widget.
+struct LevelRing: View {
+    let value: Int?
+    let icon: String
+    var size: CGFloat = 38
     private let hc = HighContrast()
+    var color: Color { (value ?? 100) <= 20 ? .orange : .green }
     var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(hc.on ? 0.3 : 0.1))
-                Capsule().fill(value <= 20 ? Color.orange : Color.green)
-                    .frame(width: max(6, g.size.width * CGFloat(min(max(value, 0), 100)) / 100))
+        let line = size * 0.09
+        ZStack {
+            Circle().stroke(Color.primary.opacity(hc.on ? 0.3 : 0.12), lineWidth: line)
+            if let v = value {
+                Circle().trim(from: 0, to: CGFloat(min(max(v, 0), 100)) / 100)
+                    .stroke(color, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
             }
+            Image(systemName: icon).font(.system(size: size * 0.42))
+                .foregroundStyle(value == nil ? Color.secondary : Color.primary)
         }
-        .frame(height: 6)
+        .padding(line / 2)
+        .frame(width: size, height: size)
         .accessibilityHidden(true)    // the percentage next to it is read instead
     }
 }
@@ -1588,32 +1751,39 @@ struct DeviceCard: View {
     }
 
     var body: some View {
+        let buds = d.levels.filter { $0.label != L("Case") }
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .center, spacing: 10) {
-                Image(systemName: icon).font(.title2)
-                    .foregroundStyle(d.kind == .accessory ? Color.secondary : Color.accentColor)
-                    .frame(width: 26)
+                LevelRing(value: d.percent, icon: icon)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(d.name).font(.callout.weight(.semibold)).lineLimit(1)
                     Text([L("Port %d", d.port), d.kind == .accessory ? L("accessory") : voltage, d.subtitle].compactMap { $0 }.joined(separator: " · "))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 Spacer(minLength: 4)
-                Text(watts).font(.callout.weight(.semibold)).monospacedDigit().fixedSize()
-            }
-            if let p = d.percent {
-                HStack(spacing: 8) {
-                    LevelBar(value: p)
-                    Text(pct(p)).font(.caption.weight(.semibold)).monospacedDigit()
+                VStack(alignment: .trailing, spacing: 1) {
+                    if let p = d.percent { Text(pct(p)).font(.callout.weight(.semibold)) }
+                    Text(watts).font(d.percent == nil ? .callout.weight(.semibold) : .caption)
+                        .foregroundStyle(d.percent == nil ? .primary : .secondary)
                 }
-                if d.levels.count > 1 {
-                    Text(d.levels.map { "\($0.label) \(pct($0.value))" }.joined(separator: "  ·  "))
-                        .font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
-                }
-                if let s = status { Text(s).font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1) }
+                .monospacedDigit().fixedSize()
             }
-            if let x = details { Text(x).font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8) }
-            if let n = d.note { Text(n).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            Group {
+                if !buds.isEmpty {
+                    HStack(spacing: 16) {
+                        ForEach(buds, id: \.label) { l in
+                            HStack(spacing: 6) {
+                                LevelRing(value: l.value, icon: l.label == L("Left") ? symbol("airpodpro.left", "airpod.left", "airpods") : symbol("airpodpro.right", "airpod.right", "airpods"), size: 24)
+                                Text("\(l.label) \(pct(l.value))").font(.caption).monospacedDigit()
+                            }
+                        }
+                    }
+                }
+                if d.percent != nil, let s = status { Text(s).font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1) }
+                if let x = details { Text(x).font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8) }
+                if let n = d.note { Text(n).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            }
+            .padding(.leading, 48)
         }
         .padding(10)
         .card()
@@ -1723,6 +1893,9 @@ struct Panel: View {
         .background {
             PanelShortcuts(openSettings: { showSettings = true }, select: { tab = $0; showSettings = false })
         }
+        .overlay(alignment: .bottom) {
+            if let c = m.celebration { SailAcross(start: c) }
+        }
     }
 }
 
@@ -1803,7 +1976,7 @@ struct OnboardingView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
-                Image(systemName: "sailboat.fill").font(.system(size: 30)).foregroundStyle(Color.accentColor)
+                Image(systemName: "sailboat.fill").font(.system(size: 30)).foregroundStyle(Color.sea)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L("Welcome to ChargeSurf")).font(.title2.weight(.semibold))
                     Text(L("A few macOS settings to check once. It takes about a minute."))
@@ -1865,6 +2038,9 @@ struct ChargeSurfApp: App {
             MainActor.assumeIsolated {
                 let model = Model(live: false)
                 if let d = args.firstIndex(of: "--demo"), d + 1 < args.count { model.applyDemo(args[d + 1]) }
+                if let c = args.firstIndex(of: "--celebrate-at"), c + 1 < args.count, let t0 = Double(args[c + 1]) {
+                    model.celebration = Date(timeIntervalSinceReferenceDate: t0)
+                }
                 if args.contains("--live-devices") { model.loadDevicesNow() }
                 let content: AnyView
                 switch page {

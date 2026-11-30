@@ -167,3 +167,9 @@
 "Quit ChargeSurf" = "ChargeSurf'ten çık";
 "More" = "Diğer";
 "View" = "Görünüm";
+"Battery at %@" = "Pil %@";
+"Pauses at %d °C, resumes at %d °C" = "%d °C'de durur, %d °C'ye düşünce devam eder";
+"Change" = "Değiştir";
+"Charge control" = "Şarj kontrolü";
+"macOS limit" = "macOS limiti";
+"The Charge Limit that ChargeSurf has set in macOS right now." = "ChargeSurf'ün şu an macOS'ta ayarladığı şarj limiti.";
