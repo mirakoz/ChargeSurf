@@ -22,7 +22,7 @@
 - **Heat protection:** when the hottest battery sensor reaches **35 °C** (configurable), charging is paused at the current percentage; it resumes at **32 °C**.
 - **Top up to 100%:** removes the limit for a trip and turns itself off at 100%. From there it sails: plugged in, the battery is held, not drained, until it comes down below the lower limit.
 - **Full by:** pick a time (say 08:00) and ChargeSurf starts the top-up as late as it can, from the measured charging rate, so the battery is full when you leave but sits at 100% only briefly. The background service runs it even when the app is closed, and schedules a short wake a minute before so it also works with the lid closed on adapter power (`pmset schedule wake`, owner "ChargeSurf"; removed again when the top-up starts or the schedule is turned off).
-- **Stats:** how plugged-in time was spent this week or month (in the range, near 100%, other), battery health and cycles over time, and a card to share or copy. Counted on this Mac while the app runs; nothing leaves it.
+- **Stats and badges:** how plugged-in time was spent this week or month (in the range, near 100%, other), battery health and cycles over time, and a card to share or copy. Six badges mark milestones (a first hour in the range, a steady week, seven good days in a row, 100 and 500 hours in the range, heat protection stepping in); they are counted from the recorded days, not estimated. Counted on this Mac while the app runs; nothing leaves it.
 - **Widget and Control Center:** a desktop widget in two sizes: the charge, the mode and the surfing range, and in the medium size this week's share of plugged-in time in the range and the devices on the USB-C ports. It updates as soon as the mode changes. Two Control Center controls (macOS 26 and later) switch **Top up to 100%** and **Charge protection** (on/off). Add the widget from the desktop (right-click > Edit Widgets, search for ChargeSurf) and the controls from Control Center > Edit Controls.
 - **Disable:** hands charging back to macOS defaults.
 - **Low Power Mode switch:** while the Mac runs on battery, the panel shows a switch for macOS Low Power Mode. It sets Low Power Mode for the battery power profile (the same setting as System Settings > Battery > Low Power Mode, "Only on Battery"), so it stays on for later battery sessions until you turn it off. While Low Power Mode is active, the menu bar icon turns yellow.
@@ -53,6 +53,11 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/devices-dark.png">
   <img alt="The Devices tab: an iPhone charging at 7.4 W with its level, time to full and battery health, a display adapter, and an AirPods case with case, left and right levels" src="docs/images/devices-light.png">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/stats-widget-dark.png">
+  <img alt="The Stats page with a weekly chart of plugged-in hours, battery health and six badges, next to the desktop widget in its small and medium sizes" src="docs/images/stats-widget-light.png">
 </picture>
 
 The images are rendered from the app with sample values (`docs/make-images.sh` regenerates them).
@@ -137,7 +142,7 @@ sudo ./install.sh     # installs and starts the daemon (checks macOS support fir
 **Prebuilt download:** each [release](https://github.com/mirakoz/ChargeSurf/releases) also has a zip with the files already built, for those who would rather not build. They are not signed or notarized by Apple (that needs a paid developer account), so macOS blocks them until you clear the download mark yourself. Only do this if you trust the files:
 
 ```bash
-cd ~/Downloads/ChargeSurf-0.2.2
+cd ~/Downloads/ChargeSurf-0.2.3
 xattr -dr com.apple.quarantine .   # you are telling macOS you trust these files
 sudo ./install.sh
 ./install-app.sh
@@ -204,6 +209,10 @@ If you try it on another Mac, please open an issue with your model, `sw_vers` ou
 ### How do I limit my MacBook's battery charge to 80% (or lower) on macOS 27?
 
 For a single cap at 80%, 85%, 90% or 95%, macOS's own setting is enough: System Settings > Battery, the ⓘ button next to Charging. For a cap below 80% (for example 60% or 70%), a range instead of a single cap, or heat protection, [install ChargeSurf](#install). Its default range is 60-80%.
+
+### Does ChargeSurf reduce battery cycles?
+
+Not by much, and the app does not claim to. A cycle is counted as the battery is discharged; on adapter power a Mac runs from the adapter with or without a limit. What a limit changes is how long the battery sits at a high charge (and how warm it is while charging), which wears lithium-ion cells over time. That is why the Stats page shows the hours spent in your range instead of near 100%, and the health macOS reports, rather than an estimate of cycles or health saved.
 
 ### My charge limiter stopped working after the macOS 27 update. Why?
 

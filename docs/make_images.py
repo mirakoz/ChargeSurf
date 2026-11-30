@@ -206,6 +206,39 @@ def devices(theme):
     ])
 
 
+def stats_widget(theme):
+    """The Stats page with its badges, next to the widget in both sizes."""
+    dark = theme == "dark"
+    bg = (13, 17, 23, 255) if dark else (255, 255, 255, 255)
+    fg = (230, 237, 243) if dark else (31, 35, 40)
+    sub = (139, 148, 158) if dark else (101, 109, 118)
+    st, sm, md = shot(f"stats-{theme}"), shot(f"widget-small-{theme}"), shot(f"widget-medium-{theme}")
+    gap, top = 64, 120
+    right = max(md.width, sm.width)
+    W = gap * 3 + st.width + right
+    H = top + st.height + gap
+    c = Image.new("RGBA", (W, H), bg)
+    d = ImageDraw.Draw(c)
+    a = 60 if not dark else 140
+    d.text((gap + st.width // 2, 40), "Stats and badges", font=font(34, "Semibold"), fill=fg, anchor="mt")
+    paste_with_shadow(c, st, (gap, top), radius=18, blur=16, offset=(0, 6), alpha=a)
+    x = gap * 2 + st.width
+    d.text((x + right // 2, 40), "Desktop widget", font=font(34, "Semibold"), fill=fg, anchor="mt")
+    # the desktop behind the widgets
+    desk = vgradient((right + 2 * 40, sm.height + md.height + 3 * 40), (40, 110, 140) if not dark else (16, 44, 60),
+                     (14, 48, 78) if not dark else (6, 16, 28))
+    dx, dy = x - 40, top
+    c.alpha_composite(rounded(desk, 26), (dx, dy))
+    paste_with_shadow(c, md, (x, dy + 40), radius=44, blur=14, offset=(0, 6), alpha=90)
+    paste_with_shadow(c, sm, (x, dy + 80 + md.height), radius=44, blur=14, offset=(0, 6), alpha=90)
+    ty = dy + desk.height + 50
+    for i, line in enumerate(["Small and medium sizes. The medium one adds this", "week's share in the range and the USB-C devices.",
+                              "", "Control Center: Top up to 100% and", "Charge protection, as switches (macOS 26+)."]):
+        d.text((x - 40, ty + i * 34), line, font=font(24), fill=sub, anchor="lt")
+    d.text((x - 40, H - gap), "Rendered from the app with sample values", font=font(22), fill=sub, anchor="ls")
+    c.convert("RGB").save(OUT / f"stats-widget-{theme}.png", optimize=True)
+
+
 # ---------------------------------------------------------------- surfing animation
 
 MODES = {
@@ -319,6 +352,7 @@ if __name__ == "__main__":
         settings_onboarding(th)
         power(th)
         devices(th)
+        stats_widget(th)
     surfing_gif()
     for p in sorted(OUT.iterdir()):
         print(p.name, p.stat().st_size // 1024, "KB")

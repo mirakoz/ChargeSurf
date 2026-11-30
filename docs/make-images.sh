@@ -18,5 +18,15 @@ for theme in light dark; do
   "$APP" --preview "$SHOTS/devices-$theme.png" --page devices --demo sailing $flag $LOC
   "$APP" --preview "$SHOTS/settings-$theme.png" --page settings --demo sailing $flag $LOC
   "$APP" --preview "$SHOTS/onboarding-$theme.png" --page onboarding --demo sailing $flag $LOC
+  "$APP" --preview "$SHOTS/stats-$theme.png" --page stats --demo sailing $flag $LOC
 done
+# The widget: its views compiled into a small preview app (an app bundle, for the English strings).
+WP="$SHOTS/WidgetPreview.app/Contents"
+mkdir -p "$WP/MacOS" "$WP/Resources"
+cp -R resources/en.lproj "$WP/Resources/"
+printf '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>io.github.mirakoz.ChargeSurf.widget-preview</string><key>CFBundleExecutable</key><string>widget-preview</string><key>CFBundleDevelopmentRegion</key><string>en</string></dict></plist>' > "$WP/Info.plist"
+sed 's/^@main$//' src/ChargeSurfWidget.swift > "$SHOTS/WidgetViews.swift"
+swiftc -parse-as-library -target arm64-apple-macos15 "$SHOTS/WidgetViews.swift" src/Shared.swift docs/widget-preview.swift -o "$WP/MacOS/widget-preview"
+"$WP/MacOS/widget-preview" "$SHOTS" $LOC
+"$WP/MacOS/widget-preview" "$SHOTS" --dark $LOC
 python3 docs/make_images.py "$SHOTS" docs/images
