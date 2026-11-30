@@ -130,7 +130,7 @@
 "Case" = "Kutu";
 "Left" = "Sol";
 "Right" = "Sağ";
-"Levels show while the AirPods are connected to this Mac." = "Doluluk, AirPods bu Mac'e bağlıyken görünür.";
+"Levels show when Bluetooth is on and the AirPods are paired with this Mac." = "Doluluk, Bluetooth açıkken ve AirPods bu Mac ile eşliyken görünür.";
 "It does not report a battery level." = "Pil seviyesi bildirmiyor.";
 "Charging only, so it cannot report its battery." = "Yalnızca şarj bağlantısı var, pilini bildiremiyor.";
 "%@ fast charging" = "%@ hızlı şarj";
@@ -157,3 +157,13 @@
 "Low Power Mode" = "Düşük Güç Modu";
 "On whenever the Mac runs on battery" = "Mac pilden çalıştığı sürece açık";
 "Uses less energy, may slow the Mac a little" = "Daha az enerji harcar, Mac biraz yavaşlayabilir";
+"Service recommended" = "Servis önerilir";
+"%@ to %@, battery at %@" = "%@ ile %@ arası, pil %@";
+"Power use, last 12 hours" = "Güç kullanımı, son 12 saat";
+"OK" = "Tamam";
+"Worth a look" = "Göz atmaya değer";
+"Note" = "Bilgi";
+"Settings…" = "Ayarlar…";
+"Quit ChargeSurf" = "ChargeSurf'ten çık";
+"More" = "Diğer";
+"View" = "Görünüm";

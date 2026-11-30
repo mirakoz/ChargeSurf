@@ -321,8 +321,8 @@ struct PhoneInfo: Equatable {
     var mAh: Int?, maxMAh: Int?, nominalMAh: Int?, designMAh: Int?, cycles: Int?
 }
 
-/// AirPods levels from Bluetooth (only while the AirPods are connected to this Mac).
-struct BudsInfo: Equatable { var caseLevel: Int?, left: Int?, right: Int? }
+/// AirPods levels, as macOS reports them over Bluetooth for AirPods paired with this Mac.
+struct BudsInfo: Equatable { var caseLevel: Int?, left: Int?, right: Int?, charging = false }
 
 /// Function table for the private MobileDevice framework, loaded at run time.
 private struct MobileDeviceAPI {
@@ -404,7 +404,7 @@ final class DeviceMonitor: @unchecked Sendable {
             guard !busy else { return }
             let now = Date().timeIntervalSince1970
             let phonesDue = !handles.isEmpty && now - lastPhoneRead > 60
-            let budsDue = wantBuds && now - lastBudsRead > 60
+            let budsDue = wantBuds && now - lastBudsRead > 15
             if !wantBuds && _buds != nil { lock.lock(); _buds = nil; lock.unlock() }
             guard phonesDue || budsDue else { return }
             busy = true
@@ -463,28 +463,27 @@ final class DeviceMonitor: @unchecked Sendable {
         return info
     }
 
-    /// system_profiler is the one way to get AirPods levels without a Bluetooth permission prompt.
+    /// AirPods levels from macOS's accessory power sources: the same live Bluetooth LE readings
+    /// the battery widget uses. They also arrive while the AirPods are connected to an iPhone,
+    /// as long as they are paired with this Mac (same Apple Account) and Bluetooth is on.
     private static func readBuds() -> BudsInfo? {
-        let p = Process(), pipe = Pipe()
-        p.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
-        p.arguments = ["SPBluetoothDataType", "-json"]
-        p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
-        guard (try? p.run()) != nil else { return nil }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
-        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              let sections = root["SPBluetoothDataType"] as? [[String: Any]] else { return nil }
-        func level(_ v: Any?) -> Int? { (v as? String).flatMap { Int($0.filter(\.isNumber)) } }
-        for s in sections {
-            for entry in s["device_connected"] as? [[String: Any]] ?? [] {
-                for case let d as [String: Any] in entry.values {
-                    let b = BudsInfo(caseLevel: level(d["device_batteryLevelCase"]), left: level(d["device_batteryLevelLeft"]),
-                                     right: level(d["device_batteryLevelRight"]))
-                    if b.caseLevel != nil || b.left != nil || b.right != nil { return b }
-                }
-            }
-        }
-        return nil
+        typealias ByType = @convention(c) (Int32) -> Unmanaged<CFTypeRef>?
+        guard let h = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_NOW),
+              let sym = dlsym(h, "IOPSCopyPowerSourcesByType"),
+              let info = unsafeBitCast(sym, to: ByType.self)(0)?.takeRetainedValue(),   // 0: every source, accessories included
+              let list = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else { return nil }
+        let sources = list.compactMap { IOPSGetPowerSourceDescription(info, $0)?.takeUnretainedValue() as? [String: Any] }
+            .filter { $0["Type"] as? String == "Accessory Source" }
+        func level(_ d: [String: Any]?) -> Int? { (d?["Current Capacity"] as? NSNumber)?.intValue }
+        // The case on the cable reports AC power; prefer it if more than one AirPods is around.
+        let cases = sources.filter { $0["Part Identifier"] as? String == "Case" }
+        guard let c = cases.first(where: { $0["Power Source State"] as? String == "AC Power" }) ?? cases.first else { return nil }
+        let group = c["Group Identifier"] as? String
+        let buds = sources.first { $0["Part Identifier"] as? String == "Combined" && $0["Group Identifier"] as? String == group }
+        let parts = buds?["Combined Parts"] as? [[String: Any]] ?? []
+        func part(_ id: String) -> [String: Any]? { parts.first { $0["Part Identifier"] as? String == id } }
+        return BudsInfo(caseLevel: level(c), left: level(part("Left")), right: level(part("Right")),
+                        charging: c["Is Charging"] as? Bool ?? false)
     }
 }
 
@@ -562,9 +561,10 @@ func composeDevices(ports: [PortPower], usb: [USBDevice], phones: [String: Phone
                 row.levels = [(L("Case"), b.caseLevel), (L("Left"), b.left), (L("Right"), b.right)]
                     .compactMap { l, v in v.map { ChargedDevice.Level(label: l, value: $0) } }
                 row.full = (b.caseLevel ?? 0) >= 100
+                row.charging = b.charging
                 row.minutesToFull = history[row.id].flatMap { minutesToFull($0, now: now) }
             } else {
-                row.note = L("Levels show while the AirPods are connected to this Mac.")
+                row.note = L("Levels show when Bluetooth is on and the AirPods are paired with this Mac.")
             }
         } else if let d = main {
             row.kind = d.isAccessory ? .accessory : .other
@@ -577,6 +577,27 @@ func composeDevices(ports: [PortPower], usb: [USBDevice], phones: [String: Phone
         rows.append(row)
     }
     return rows
+}
+
+// MARK: - Battery health
+
+/// Maximum capacity and condition as System Settings > Battery shows them. macOS 27 no longer
+/// publishes the raw capacity keys in the registry, so this asks system_profiler (about 0.2 s).
+struct BatteryHealth: Equatable { var maxCapacity: Int?, condition: String? }
+
+func readBatteryHealth() -> BatteryHealth? {
+    let p = Process(), pipe = Pipe()
+    p.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
+    p.arguments = ["SPPowerDataType", "-json"]
+    p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
+    guard (try? p.run()) != nil else { return nil }
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    p.waitUntilExit()
+    guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+          let sections = root["SPPowerDataType"] as? [[String: Any]],
+          let h = sections.lazy.compactMap({ $0["sppower_battery_health_info"] as? [String: Any] }).first else { return nil }
+    let cap = (h["sppower_battery_health_maximum_capacity"] as? String).flatMap { Int($0.filter(\.isNumber)) }
+    return BatteryHealth(maxCapacity: cap, condition: h["sppower_battery_health"] as? String)
 }
 
 // MARK: - Model
@@ -600,6 +621,9 @@ final class Model: ObservableObject {
     @Published var samples: [PowerSample] = []
     @Published var devices: [ChargedDevice] = []
     @Published var lowPowerMode = false     // macOS Low Power Mode is active right now
+    @Published var cycles: Int?             // battery charge cycles
+    @Published var health: BatteryHealth?   // as System Settings shows it
+    private var lastHealthRead = 0.0
     var editing = false
     private let live: Bool
     private var monitor: DeviceMonitor?
@@ -643,6 +667,20 @@ final class Model: ObservableObject {
 
     private func readBattery() {
         if let v = Model.smartBattery("InstantAmperage") as? NSNumber { amps = v.intValue }
+        cycles = (Model.smartBattery("CycleCount") as? NSNumber)?.intValue
+        // Maximum capacity changes slowly; read it at launch and then every six hours.
+        let now = Date().timeIntervalSince1970
+        if now - lastHealthRead > 6 * 3600 {
+            lastHealthRead = now
+            if live {
+                DispatchQueue.global(qos: .utility).async {
+                    let h = readBatteryHealth()
+                    Task { @MainActor [weak self] in if let h { self?.health = h } }
+                }
+            } else {
+                health = readBatteryHealth()
+            }
+        }
         if let d = Model.smartBattery("BatteryData") as? [String: Any], let fcc = d["FullChargeCapacity"] as? Int, fcc > 0 {
             capacity = fcc
         }
@@ -856,6 +894,8 @@ final class Model: ObservableObject {
                                     inMW: Int(w * 1000), voltMV: 19_960 - Int(w * 9), adapterW: 65, adapterMV: 20000))
         }
         samples = list
+        cycles = 142
+        health = BatteryHealth(maxCapacity: 96, condition: "Good")
 
         // Sample devices on the USB-C ports.
         devices = [
@@ -942,8 +982,19 @@ let isPreview = CommandLine.arguments.contains("--preview")
 struct AppSwitchStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         if isPreview {
+            PreviewSwitch(configuration: configuration)
+        } else {
+            Toggle(configuration).toggleStyle(.switch)
+        }
+    }
+}
+
+struct PreviewSwitch: View {
+    let configuration: ToggleStyleConfiguration
+    @Environment(\.labelsVisibility) private var labels
+    var body: some View {
             HStack(spacing: 8) {
-                configuration.label
+                if labels != .hidden { configuration.label }
                 Capsule().fill(configuration.isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.12)))
                     .frame(width: 32, height: 18)
                     .overlay(alignment: configuration.isOn ? .trailing : .leading) {
@@ -951,22 +1002,65 @@ struct AppSwitchStyle: ToggleStyle {
                             .frame(width: 16, height: 16).padding(1)
                     }
             }
-        } else {
-            Toggle(configuration).toggleStyle(.switch)
-        }
+    }
+}
+
+/// --preview --contrast forces the Increase Contrast look (the system value cannot be set).
+private struct ForceContrastKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var forceHighContrast: Bool {
+        get { self[ForceContrastKey.self] }
+        set { self[ForceContrastKey.self] = newValue }
+    }
+}
+
+/// Reads System Settings > Accessibility > Display > Increase contrast.
+struct HighContrast: DynamicProperty {
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.forceHighContrast) private var forced
+    var on: Bool { forced || contrast == .increased }
+}
+
+/// A tinted, rounded card; with Increase Contrast it is stronger and gets an outline.
+struct CardBackground: ViewModifier {
+    var color: Color = .primary
+    var opacity: Double = 0.05
+    var radius: CGFloat = 10
+    private let hc = HighContrast()
+    func body(content: Content) -> some View {
+        content
+            .background(color.opacity(hc.on ? min(opacity * 2.5, 0.3) : opacity), in: RoundedRectangle(cornerRadius: radius))
+            .overlay {
+                if hc.on { RoundedRectangle(cornerRadius: radius).strokeBorder(Color.primary.opacity(0.45), lineWidth: 1) }
+            }
+    }
+}
+extension View {
+    func card(_ color: Color = .primary, _ opacity: Double = 0.05, radius: CGFloat = 10) -> some View {
+        modifier(CardBackground(color: color, opacity: opacity, radius: radius))
+    }
+}
+
+/// The large figure at the top of each tab: rounded, and it follows the system text size.
+struct BigNumber: View {
+    let text: String
+    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 34
+    var body: some View {
+        Text(text).font(.system(size: size, weight: .semibold, design: .rounded)).monospacedDigit()
     }
 }
 
 struct RangeBar: View {
     let lower: Int, upper: Int, percent: Int, color: Color
+    private let hc = HighContrast()
 
     var body: some View {
         GeometryReader { g in
             let w = g.size.width
             let x = w * CGFloat(min(max(percent, 0), 100)) / 100
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(0.08)).frame(height: 8)
-                Capsule().fill(color.opacity(0.35))
+                Capsule().fill(Color.primary.opacity(hc.on ? 0.25 : 0.08)).frame(height: 8)
+                Capsule().fill(color.opacity(hc.on ? 0.75 : 0.35))
                     .frame(width: w * CGFloat(upper - lower) / 100, height: 8)
                     .offset(x: w * CGFloat(lower) / 100)
                 Circle().fill(Color(nsColor: .windowBackgroundColor))
@@ -977,6 +1071,9 @@ struct RangeBar: View {
             .frame(height: 14)
         }
         .frame(height: 14)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L("Surfing range"))
+        .accessibilityValue(L("%@ to %@, battery at %@", pct(lower), pct(upper), pct(percent)))
     }
 }
 
@@ -1006,7 +1103,8 @@ struct MainPage: View {
         }
     }
 
-    func slider(_ value: Binding<Int>, _ range: ClosedRange<Int>, clamp: @escaping (Int) -> Int = { $0 }) -> some View {
+    func slider(_ value: Binding<Int>, _ range: ClosedRange<Int>, label: String, unit: @escaping (Int) -> String = pct,
+                clamp: @escaping (Int) -> Int = { $0 }) -> some View {
         Slider(
             value: Binding(get: { Double(value.wrappedValue) }, set: { value.wrappedValue = clamp(Int($0.rounded())) }),
             in: Double(range.lowerBound)...Double(range.upperBound)
@@ -1015,16 +1113,15 @@ struct MainPage: View {
             if !isEditing { m.save() }
         }
         .controlSize(.small)
-        .tint(accent)
+        .accessibilityLabel(label)
+        .accessibilityValue(unit(value.wrappedValue))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             // Header
             HStack(alignment: .center) {
-                Text(pct(m.percent))
-                    .font(.system(size: 34, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
+                BigNumber(text: pct(m.percent))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(m.powerText).font(.callout.weight(.medium))
                     if let tt = m.timeText {
@@ -1034,9 +1131,19 @@ struct MainPage: View {
                         Label(String(format: "%.1f °C", t), systemImage: "thermometer.medium")
                             .font(.caption).foregroundStyle(t >= Double(m.settings.heatStop) ? .orange : .secondary)
                     }
+                    let health = [m.health?.maxCapacity.map { L("Health %@", pct($0)) }, m.cycles.map { L("%d cycles", $0) }].compactMap { $0 }
+                    if !health.isEmpty {
+                        Label(health.joined(separator: " · "), systemImage: "heart")
+                            .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                    if let cond = m.health?.condition, !["Good", "Normal"].contains(cond) {
+                        Label(L("Service recommended"), systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption).foregroundStyle(.orange)
+                    }
                 }
                 Spacer()
             }
+            .accessibilityElement(children: .combine)
 
             // Mode card
             HStack(spacing: 10) {
@@ -1049,7 +1156,8 @@ struct MainPage: View {
                 Spacer()
             }
             .padding(10)
-            .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+            .card(accent, 0.1)
+            .accessibilityElement(children: .combine)
 
             // Low Power Mode, offered only on battery
             if m.power == .battery {
@@ -1063,11 +1171,11 @@ struct MainPage: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Toggle("", isOn: Binding(get: { m.lowPowerShown }, set: { m.setLowPower($0) }))
-                        .labelsHidden().toggleStyle(AppSwitchStyle()).controlSize(.small).tint(.yellow)
+                    Toggle(L("Low Power Mode"), isOn: Binding(get: { m.lowPowerShown }, set: { m.setLowPower($0) }))
+                        .labelsHidden().toggleStyle(AppSwitchStyle()).controlSize(.small)
                 }
                 .padding(10)
-                .background((on ? Color.yellow : Color.primary).opacity(on ? 0.14 : 0.05), in: RoundedRectangle(cornerRadius: 10))
+                .card(on ? .yellow : .primary, on ? 0.14 : 0.05)
                 .disabled(!m.daemonAlive)
             }
 
@@ -1089,9 +1197,9 @@ struct MainPage: View {
                 }
                 RangeBar(lower: m.settings.lower, upper: m.settings.upper, percent: m.percent, color: accent)
                 Row(title: L("Lower limit")) { Text(pct(m.settings.lower)).monospacedDigit() }
-                slider($m.settings.lower, 0...100) { min(max($0, 10), m.settings.upper - 5) }
+                slider($m.settings.lower, 0...100, label: L("Lower limit"), clamp: { min(max($0, 10), m.settings.upper - 5) })
                 Row(title: L("Upper limit")) { Text(pct(m.settings.upper)).monospacedDigit() }
-                slider($m.settings.upper, 0...100) { min(max($0, m.settings.lower + 5, 20), 99) }
+                slider($m.settings.upper, 0...100, label: L("Upper limit"), clamp: { min(max($0, m.settings.lower + 5, 20), 99) })
                 if let mins = m.minutesToCharge(to: m.settings.upper) {
                     Text(L("From %@ to %@: ≈ %@", pct(m.percent), pct(m.settings.upper), duration(mins)))
                         .font(.caption).foregroundStyle(.secondary)
@@ -1109,7 +1217,7 @@ struct MainPage: View {
                 .toggleStyle(AppSwitchStyle()).controlSize(.small)
                 if m.settings.heatEnabled {
                     Row(title: L("Stop charging at")) { Text("\(m.settings.heatStop) °C").monospacedDigit() }
-                    slider($m.settings.heatStop, 28...45)
+                    slider($m.settings.heatStop, 28...45, label: L("Stop charging at"), unit: { "\($0) °C" })
                     Text(L("Resumes at %d °C", m.settings.heatResume))
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -1158,9 +1266,9 @@ struct SwitchRow: View {
     @Binding var isOn: Bool
     var body: some View {
         HStack {
-            Text(title).font(.callout)
+            Text(title).font(.callout).accessibilityHidden(true)
             Spacer()
-            Toggle("", isOn: $isOn).labelsHidden().toggleStyle(AppSwitchStyle()).controlSize(.small)
+            Toggle(title, isOn: $isOn).labelsHidden().toggleStyle(AppSwitchStyle()).controlSize(.small)
         }
     }
 }
@@ -1180,6 +1288,7 @@ struct SettingsPage: View {
             HStack {
                 Button(action: back) { Label(L("Back"), systemImage: "chevron.left") }
                     .buttonStyle(.borderless)
+                    .keyboardShortcut(.cancelAction)
                 Spacer()
                 Text(L("Settings")).font(.headline)
                 Spacer()
@@ -1196,7 +1305,7 @@ struct SettingsPage: View {
                     Text(L("Preview:")).foregroundStyle(.secondary)
                     MenuBarLabel(previewOnBattery: true)
                         .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                        .card(.primary, 0.08, radius: 6)
                 }
                 .font(.caption)
             }
@@ -1251,7 +1360,8 @@ struct StatTile: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
-        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+        .card()
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -1288,6 +1398,7 @@ struct UsageChart: View {
             }
         }
         .frame(height: 78)
+        .accessibilityLabel(L("Power use, last 12 hours"))
     }
 }
 
@@ -1304,11 +1415,13 @@ struct CheckRow: View {
             Image(systemName: c.ok == true ? "checkmark.circle.fill" : c.ok == false ? "exclamationmark.triangle.fill" : "info.circle")
                 .foregroundStyle(c.ok == true ? Color.green : c.ok == false ? Color.orange : Color.secondary)
                 .frame(width: 14)
+                .accessibilityLabel(c.ok == true ? L("OK") : c.ok == false ? L("Worth a look") : L("Note"))
             VStack(alignment: .leading, spacing: 1) {
                 Text(c.title).font(.caption.weight(.semibold))
                 Text(c.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -1366,9 +1479,7 @@ struct PowerPage: View {
         VStack(alignment: .leading, spacing: 14) {
             // Now
             HStack(alignment: .center) {
-                Text(m.powerNow.map { fmt(Double($0.loadMW) / 1000, "W") } ?? "–")
-                    .font(.system(size: 34, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
+                BigNumber(text: m.powerNow.map { fmt(Double($0.loadMW) / 1000, "W") } ?? "–")
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L("Mac is using now")).font(.callout.weight(.medium))
                     if let p = m.powerNow {
@@ -1378,6 +1489,7 @@ struct PowerPage: View {
                 }
                 Spacer()
             }
+            .accessibilityElement(children: .combine)
 
             // Averages
             VStack(alignment: .leading, spacing: 8) {
@@ -1425,15 +1537,17 @@ func symbol(_ names: String...) -> String { names.first { NSImage(systemSymbolNa
 /// Charge level bar, drawn in SwiftUI so it looks the same in the menu and in README renders.
 struct LevelBar: View {
     let value: Int
+    private let hc = HighContrast()
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(0.1))
+                Capsule().fill(Color.primary.opacity(hc.on ? 0.3 : 0.1))
                 Capsule().fill(value <= 20 ? Color.orange : Color.green)
                     .frame(width: max(6, g.size.width * CGFloat(min(max(value, 0), 100)) / 100))
             }
         }
         .frame(height: 6)
+        .accessibilityHidden(true)    // the percentage next to it is read instead
     }
 }
 
@@ -1502,7 +1616,8 @@ struct DeviceCard: View {
             if let n = d.note { Text(n).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
         }
         .padding(10)
-        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+        .card()
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -1515,9 +1630,7 @@ struct DevicesPage: View {
         let charging = m.devices.filter { $0.kind != .accessory && ($0.power?.mw ?? 0) >= 250 }.count
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center) {
-                Text(fmt(Double(total) / 1000, "W"))
-                    .font(.system(size: 34, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
+                BigNumber(text: fmt(Double(total) / 1000, "W"))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L("Mac is giving out")).font(.callout.weight(.medium))
                     Text(charging == 1 ? L("to 1 device over USB-C") : L("to %d devices over USB-C", charging))
@@ -1525,6 +1638,7 @@ struct DevicesPage: View {
                 }
                 Spacer()
             }
+            .accessibilityElement(children: .combine)
             if m.devices.isEmpty {
                 Text(L("Nothing is plugged into the USB-C ports."))
                     .font(.callout).foregroundStyle(.secondary).padding(.vertical, 6)
@@ -1540,15 +1654,39 @@ struct DevicesPage: View {
 struct PanelFooter<Leading: View>: View {
     var openSettings: () -> Void
     @ViewBuilder var leading: Leading
+    @Environment(\.openWindow) private var openWindow
     var body: some View {
         HStack(spacing: 10) {
             leading
             Spacer()
-            Button(action: openSettings) { Image(systemName: "gearshape") }
-                .buttonStyle(.borderless).help(L("Settings"))
-            Button(L("Quit")) { NSApp.terminate(nil) }
-                .buttonStyle(.link).font(.caption)
+            Menu {
+                Button(L("Settings…"), action: openSettings).keyboardShortcut(",", modifiers: .command)
+                Button(L("Setup guide")) { openWindow(id: "onboarding"); NSApp.activate(ignoringOtherApps: true) }
+                Button(L("Project page and bug reports")) { NSWorkspace.shared.open(URL(string: "https://github.com/mirakoz/ChargeSurf")!) }
+                Divider()
+                Button(L("Quit ChargeSurf")) { NSApp.terminate(nil) }.keyboardShortcut("q", modifiers: .command)
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .help(L("More")).accessibilityLabel(L("More"))
         }
+    }
+}
+
+/// Panel-wide shortcuts. The panel has no menu bar of its own, so these work while it is open.
+struct PanelShortcuts: View {
+    let openSettings: () -> Void
+    let select: (String) -> Void
+    var body: some View {
+        ZStack {
+            Button("", action: openSettings).keyboardShortcut(",", modifiers: .command)
+            Button("") { NSApp.terminate(nil) }.keyboardShortcut("q", modifiers: .command)
+            Button("") { select("battery") }.keyboardShortcut("1", modifiers: .command)
+            Button("") { select("power") }.keyboardShortcut("2", modifiers: .command)
+            Button("") { select("devices") }.keyboardShortcut("3", modifiers: .command)
+        }
+        .buttonStyle(.plain).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
     }
 }
 
@@ -1563,7 +1701,7 @@ struct Panel: View {
                 SettingsPage(back: { showSettings = false })
             } else {
                 VStack(spacing: 14) {
-                    Picker("", selection: $tab) {
+                    Picker(L("View"), selection: $tab) {
                         Text(L("Battery")).tag("battery")
                         Text(L("Power")).tag("power")
                         Text(L("Devices")).tag("devices")
@@ -1582,6 +1720,9 @@ struct Panel: View {
         }
         .padding(16)
         .frame(width: 300)
+        .background {
+            PanelShortcuts(openSettings: { showSettings = true }, select: { tab = $0; showSettings = false })
+        }
     }
 }
 
@@ -1615,6 +1756,8 @@ struct MenuBarLabel: View {
             }
             if !text.isEmpty { Text(text).monospacedDigit() }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("ChargeSurf, \(m.modeName), \(pct(m.percent))")
     }
 }
 
@@ -1736,6 +1879,7 @@ struct ChargeSurfApp: App {
                     .background(page == "menubar" ? Color.clear : Color(nsColor: .windowBackgroundColor))
                     .environment(\.colorScheme, dark ? .dark : .light)
                     .environment(\.controlActiveState, .key)
+                    .environment(\.forceHighContrast, args.contains("--contrast"))
                 // Render through a real (offscreen) window so AppKit-backed controls
                 // (switches, icon buttons) are drawn; ImageRenderer leaves placeholders.
                 _ = NSApplication.shared
