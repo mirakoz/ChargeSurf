@@ -60,7 +60,7 @@
 "ChargeSurf follows your system language. You can pick a language for ChargeSurf alone under Language & Region > Applications." = "O ChargeSurf segue o idioma do sistema. Você pode escolher um idioma só para o ChargeSurf em Idioma e Região > Aplicativos.";
 "Open Language & Region" = "Abrir Idioma e Região";
 "Check that it works" = "Verifique se funciona";
-"Click the icon in the menu bar. The panel should show a mode (for example Sailing) and \"macOS limit\" at the bottom. If it says the background service is not responding, run sudo ./install.sh again." = "Clique no ícone na barra de menus. O painel deve mostrar um modo (por exemplo, Velejando) e \"Limite do macOS\" embaixo. Se disser que o serviço em segundo plano não está respondendo, execute sudo ./install.sh de novo.";
+"Click the icon in the menu bar. The panel shows the current mode, for example Sailing. If it says the background service is not responding, run sudo ./install.sh again." = "Clique no ícone na barra de menus. O painel mostra o modo atual, por exemplo Velejando. Se disser que o serviço em segundo plano não responde, execute sudo ./install.sh de novo.";
 "You can open this guide again from Settings." = "Você pode abrir este guia de novo nos Ajustes.";
 "Done" = "OK";
 "Battery" = "Bateria";
@@ -197,3 +197,15 @@
 "%@ · starts charging around %@" = "%@ · começa a carregar por volta das %@";
 "Full by" = "Cheia às";
 "Tops up as late as possible, so the battery is full on time but sits at 100% only briefly." = "Carrega o mais tarde possível: cheia na hora, mas pouco tempo em 100%.";
+"The background service is running." = "O serviço em segundo plano está funcionando.";
+"The background service is not responding. Check the switches above, or run sudo ./install.sh again." = "O serviço em segundo plano não responde. Verifique as chaves acima ou execute sudo ./install.sh de novo.";
+"macOS has no limit right now, as ChargeSurf asked." = "O macOS está sem limite agora, como o ChargeSurf pediu.";
+"macOS shows the limit ChargeSurf set: %@." = "O macOS mostra o limite definido pelo ChargeSurf: %@.";
+"macOS shows %@, ChargeSurf asked for %@. Right after a change this is normal for a few minutes; if it lasts, check Battery settings." = "O macOS mostra %@ e o ChargeSurf pediu %@. Logo após uma mudança isso é normal por alguns minutos; se continuar, verifique os ajustes de Bateria.";
+"no limit" = "sem limite";
+"No other charge limiter is running." = "Nenhum outro limitador de carga está aberto.";
+"Running now: %@. Quit it before using ChargeSurf." = "Aberto agora: %@. Feche-o antes de usar o ChargeSurf.";
+"ChargeSurf is in %@." = "O ChargeSurf está em %@.";
+"Working: %@, macOS limit %@." = "Funcionando: %@, limite do macOS %@.";
+"none" = "nenhum";
+"Not working yet. Start with step 1." = "Ainda não está funcionando. Comece pelo passo 1.";

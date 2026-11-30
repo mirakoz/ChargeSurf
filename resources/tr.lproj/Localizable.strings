@@ -73,7 +73,7 @@
 "ChargeSurf follows your system language. You can pick a language for ChargeSurf alone under Language & Region > Applications." = "ChargeSurf sistem dilini izler. Sadece ChargeSurf için dili Dil ve Bölge > Uygulamalar altından seçebilirsin.";
 "Open Language & Region" = "Dil ve Bölge'yi aç";
 "Check that it works" = "Çalıştığını kontrol et";
-"Click the icon in the menu bar. The panel should show a mode (for example Sailing) and \"macOS limit\" at the bottom. If it says the background service is not responding, run sudo ./install.sh again." = "Menü çubuğundaki simgeye tıkla. Panelde bir mod (örneğin Yelken) ve altta \"macOS limiti\" görünmeli. Arka plan servisinin yanıt vermediğini söylüyorsa sudo ./install.sh komutunu tekrar çalıştır.";
+"Click the icon in the menu bar. The panel shows the current mode, for example Sailing. If it says the background service is not responding, run sudo ./install.sh again." = "Menü çubuğundaki simgeye tıkla. Panel o anki modu gösterir, örneğin Yelken. Arka plan servisinin yanıt vermediğini söylüyorsa sudo ./install.sh komutunu yeniden çalıştır.";
 "You can open this guide again from Settings." = "Bu rehberi Ayarlar'dan tekrar açabilirsin.";
 "Done" = "Tamam";
 
@@ -208,10 +208,22 @@
 "Copy image" = "Görseli kopyala";
 "This week" = "Bu hafta";
 "Last 30 days" = "Son 30 gün";
-"Needs the updated background service: run sudo ./install.sh again." = "Güncel arka plan servisi gerekiyor: sudo ./install.sh komutunu yeniden çalıştırın.";
+"Needs the updated background service: run sudo ./install.sh again." = "Güncel arka plan servisi gerekiyor: sudo ./install.sh komutunu yeniden çalıştır.";
 "Charging to 100%% for %@" = "%@ için %%100'e şarj oluyor";
 "Today, %@" = "Bugün, %@";
 "Tomorrow, %@" = "Yarın, %@";
 "%@ · starts charging around %@" = "%@ · şarj %@ civarında başlar";
 "Full by" = "Şu saatte dolu";
 "Tops up as late as possible, so the battery is full on time but sits at 100% only briefly." = "Şarjı olabildiğince geç başlatır; pil zamanında dolar ama %100'de çok kısa kalır.";
+"The background service is running." = "Arka plan servisi çalışıyor.";
+"The background service is not responding. Check the switches above, or run sudo ./install.sh again." = "Arka plan servisi yanıt vermiyor. Yukarıdaki anahtarlara bak ya da sudo ./install.sh komutunu yeniden çalıştır.";
+"macOS has no limit right now, as ChargeSurf asked." = "ChargeSurf'ün istediği gibi macOS'ta şu an limit yok.";
+"macOS shows the limit ChargeSurf set: %@." = "macOS, ChargeSurf'ün ayarladığı limiti gösteriyor: %@.";
+"macOS shows %@, ChargeSurf asked for %@. Right after a change this is normal for a few minutes; if it lasts, check Battery settings." = "macOS %@ gösteriyor, ChargeSurf %@ istedi. Bir değişiklikten hemen sonra birkaç dakika böyle olabilir; sürerse Pil ayarlarına bak.";
+"no limit" = "limit yok";
+"No other charge limiter is running." = "Başka bir şarj sınırlayıcı çalışmıyor.";
+"Running now: %@. Quit it before using ChargeSurf." = "Şu an çalışıyor: %@. ChargeSurf'ü kullanmadan önce kapat.";
+"ChargeSurf is in %@." = "ChargeSurf şu an %@.";
+"Working: %@, macOS limit %@." = "Çalışıyor: %@, macOS limiti %@.";
+"none" = "yok";
+"Not working yet. Start with step 1." = "Henüz çalışmıyor. 1. adımdan başla.";

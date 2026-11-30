@@ -60,7 +60,7 @@
 "ChargeSurf follows your system language. You can pick a language for ChargeSurf alone under Language & Region > Applications." = "ChargeSurf는 시스템 언어를 따릅니다. ChargeSurf에만 사용할 언어는 언어 및 지역 > 응용 프로그램에서 선택할 수 있습니다.";
 "Open Language & Region" = "언어 및 지역 열기";
 "Check that it works" = "작동 확인";
-"Click the icon in the menu bar. The panel should show a mode (for example Sailing) and \"macOS limit\" at the bottom. If it says the background service is not responding, run sudo ./install.sh again." = "메뉴 막대의 아이콘을 클릭하세요. 패널에 모드(예: 세일링)와 하단에 \"macOS 한도\"가 표시되어야 합니다. 백그라운드 서비스가 응답하지 않는다고 나오면 sudo ./install.sh를 다시 실행하세요.";
+"Click the icon in the menu bar. The panel shows the current mode, for example Sailing. If it says the background service is not responding, run sudo ./install.sh again." = "메뉴 막대의 아이콘을 클릭하세요. 패널에 현재 모드(예: 세일링)가 표시돼요. 백그라운드 서비스가 응답하지 않는다고 나오면 sudo ./install.sh를 다시 실행하세요.";
 "You can open this guide again from Settings." = "이 가이드는 설정에서 다시 열 수 있습니다.";
 "Done" = "완료";
 "Battery" = "배터리";
@@ -197,3 +197,15 @@
 "%@ · starts charging around %@" = "%@ · %@쯤 충전 시작";
 "Full by" = "완충 시각";
 "Tops up as late as possible, so the battery is full on time but sits at 100% only briefly." = "최대한 늦게 충전을 시작해서 제시간에 완충되고 100%로 있는 시간은 짧아요.";
+"The background service is running." = "백그라운드 서비스가 실행 중이에요.";
+"The background service is not responding. Check the switches above, or run sudo ./install.sh again." = "백그라운드 서비스가 응답하지 않아요. 위의 스위치를 확인하거나 sudo ./install.sh를 다시 실행하세요.";
+"macOS has no limit right now, as ChargeSurf asked." = "ChargeSurf가 요청한 대로 지금 macOS에는 한도가 없어요.";
+"macOS shows the limit ChargeSurf set: %@." = "macOS에 ChargeSurf가 설정한 한도가 표시돼요: %@.";
+"macOS shows %@, ChargeSurf asked for %@. Right after a change this is normal for a few minutes; if it lasts, check Battery settings." = "macOS는 %@, ChargeSurf는 %@를 요청했어요. 변경 직후 몇 분 동안은 정상이에요. 계속되면 배터리 설정을 확인하세요.";
+"no limit" = "한도 없음";
+"No other charge limiter is running." = "다른 충전 제한 도구가 실행 중이지 않아요.";
+"Running now: %@. Quit it before using ChargeSurf." = "지금 실행 중: %@. ChargeSurf를 쓰기 전에 종료하세요.";
+"ChargeSurf is in %@." = "ChargeSurf 언어: %@.";
+"Working: %@, macOS limit %@." = "작동 중: %@, macOS 한도 %@.";
+"none" = "없음";
+"Not working yet. Start with step 1." = "아직 작동하지 않아요. 1단계부터 시작하세요.";

@@ -70,7 +70,7 @@
 "ChargeSurf follows your system language. You can pick a language for ChargeSurf alone under Language & Region > Applications." = "ChargeSurf 跟随系统语言。你可以在“语言与地区” > “应用程序”中单独为 ChargeSurf 选择语言。";
 "Open Language & Region" = "打开语言与地区";
 "Check that it works" = "检查是否正常工作";
-"Click the icon in the menu bar. The panel should show a mode (for example Sailing) and \"macOS limit\" at the bottom. If it says the background service is not responding, run sudo ./install.sh again." = "点按菜单栏中的图标。面板应显示一种模式（例如“巡航”），并在底部显示“macOS 上限”。如果提示后台服务无响应，请再次运行 sudo ./install.sh。";
+"Click the icon in the menu bar. The panel shows the current mode, for example Sailing. If it says the background service is not responding, run sudo ./install.sh again." = "点按菜单栏中的图标。面板会显示当前模式，例如巡航。如果提示后台服务没有响应，请再次运行 sudo ./install.sh。";
 "You can open this guide again from Settings." = "你可以在“设置”中再次打开本指南。";
 "Done" = "完成";
 
@@ -210,3 +210,15 @@
 "%@ · starts charging around %@" = "%@ · 约 %@ 开始充电";
 "Full by" = "充满时间";
 "Tops up as late as possible, so the battery is full on time but sits at 100% only briefly." = "尽量晚地开始充电：按时充满，但停留在 100% 的时间很短。";
+"The background service is running." = "后台服务正在运行。";
+"The background service is not responding. Check the switches above, or run sudo ./install.sh again." = "后台服务没有响应。请检查上面的开关，或再次运行 sudo ./install.sh。";
+"macOS has no limit right now, as ChargeSurf asked." = "按照 ChargeSurf 的要求，macOS 目前没有限制。";
+"macOS shows the limit ChargeSurf set: %@." = "macOS 显示的是 ChargeSurf 设置的限制：%@。";
+"macOS shows %@, ChargeSurf asked for %@. Right after a change this is normal for a few minutes; if it lasts, check Battery settings." = "macOS 显示 %@，ChargeSurf 要求的是 %@。刚更改后的几分钟内这很正常；如果一直如此，请检查电池设置。";
+"no limit" = "无限制";
+"No other charge limiter is running." = "没有其他充电限制工具在运行。";
+"Running now: %@. Quit it before using ChargeSurf." = "正在运行：%@。使用 ChargeSurf 前请先退出它。";
+"ChargeSurf is in %@." = "ChargeSurf 当前语言：%@。";
+"Working: %@, macOS limit %@." = "正在工作：%@，macOS 限制 %@。";
+"none" = "无";
+"Not working yet. Start with step 1." = "尚未工作。请从第 1 步开始。";

@@ -60,7 +60,7 @@
 "ChargeSurf follows your system language. You can pick a language for ChargeSurf alone under Language & Region > Applications." = "ChargeSurf использует язык системы. Отдельный язык для ChargeSurf можно выбрать в разделе «Язык и регион» > «Приложения».";
 "Open Language & Region" = "Открыть «Язык и регион»";
 "Check that it works" = "Проверьте работу";
-"Click the icon in the menu bar. The panel should show a mode (for example Sailing) and \"macOS limit\" at the bottom. If it says the background service is not responding, run sudo ./install.sh again." = "Нажмите значок в строке меню. На панели должен быть виден режим (например, «Парус»), а внизу — «Предел macOS». Если там сказано, что фоновая служба не отвечает, снова выполните sudo ./install.sh.";
+"Click the icon in the menu bar. The panel shows the current mode, for example Sailing. If it says the background service is not responding, run sudo ./install.sh again." = "Нажмите значок в строке меню. Панель показывает текущий режим, например Парус. Если там сказано, что фоновая служба не отвечает, снова выполните sudo ./install.sh.";
 "You can open this guide again from Settings." = "Это руководство можно снова открыть в настройках.";
 "Done" = "Готово";
 "Battery" = "Аккумулятор";
@@ -197,3 +197,15 @@
 "%@ · starts charging around %@" = "%@ · зарядка начнется около %@";
 "Full by" = "Полный к";
 "Tops up as late as possible, so the battery is full on time but sits at 100% only briefly." = "Начинает зарядку как можно позже: к сроку заряжено, но на 100 % недолго.";
+"The background service is running." = "Фоновая служба работает.";
+"The background service is not responding. Check the switches above, or run sudo ./install.sh again." = "Фоновая служба не отвечает. Проверьте переключатели выше или снова выполните sudo ./install.sh.";
+"macOS has no limit right now, as ChargeSurf asked." = "Сейчас в macOS нет предела, как и просил ChargeSurf.";
+"macOS shows the limit ChargeSurf set: %@." = "macOS показывает предел, заданный ChargeSurf: %@.";
+"macOS shows %@, ChargeSurf asked for %@. Right after a change this is normal for a few minutes; if it lasts, check Battery settings." = "macOS показывает %@, а ChargeSurf запросил %@. Сразу после изменения это нормально несколько минут; если не проходит, проверьте настройки аккумулятора.";
+"no limit" = "без предела";
+"No other charge limiter is running." = "Других ограничителей зарядки не запущено.";
+"Running now: %@. Quit it before using ChargeSurf." = "Сейчас запущено: %@. Закройте перед использованием ChargeSurf.";
+"ChargeSurf is in %@." = "Язык ChargeSurf: %@.";
+"Working: %@, macOS limit %@." = "Работает: %@, предел macOS %@.";
+"none" = "нет";
+"Not working yet. Start with step 1." = "Пока не работает. Начните с шага 1.";

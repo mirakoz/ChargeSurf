@@ -2461,19 +2461,56 @@ func coloredSymbol(_ name: String, _ color: NSColor) -> NSImage? {
 
 // MARK: - Setup guide
 
+/// What a setup step found on this Mac right now.
+enum GuideCheck: Equatable { case ok(String), warn(String), info(String) }
+
+/// Other charge limiters that change the same macOS setting: running apps named AlDente,
+/// and the batt daemon.
+func otherChargeLimiters() -> [String] {
+    var found: [String] = []
+    if NSWorkspace.shared.runningApplications.contains(where: {
+        ($0.bundleIdentifier ?? "").lowercased().contains("aldente") || ($0.localizedName ?? "").lowercased().contains("aldente")
+    }) { found.append("AlDente") }
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
+    p.arguments = ["-x", "batt"]
+    p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+    if (try? p.run()) != nil { p.waitUntilExit(); if p.terminationStatus == 0 { found.append("batt") } }
+    return found
+}
+
 struct GuideStep: View {
     let number: Int, icon: String, title: String, text: String
     var button: (String, String)? = nil   // (label, System Settings URL)
+    var check: GuideCheck? = nil
+
+    var ok: Bool { if case .ok = check { return true }; return false }
+    var warn: Bool { if case .warn = check { return true }; return false }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             ZStack {
-                Circle().fill(Color.accentColor.opacity(0.15)).frame(width: 30, height: 30)
-                Image(systemName: icon).foregroundStyle(Color.accentColor)
+                Circle().fill((ok ? Color.green : warn ? Color.orange : Color.accentColor).opacity(0.15)).frame(width: 30, height: 30)
+                Image(systemName: ok ? "checkmark" : warn ? "exclamationmark" : icon)
+                    .fontWeight(ok || warn ? .bold : .regular)
+                    .foregroundStyle(ok ? Color.green : warn ? Color.orange : Color.accentColor)
             }
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(number). \(title)").font(.callout.weight(.semibold))
                 Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                switch check {
+                case .ok(let t):
+                    Label(t, systemImage: "checkmark.circle.fill").font(.callout.weight(.medium)).foregroundStyle(.green)
+                        .fixedSize(horizontal: false, vertical: true)
+                case .warn(let t):
+                    Label(t, systemImage: "exclamationmark.triangle.fill").font(.callout.weight(.medium)).foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                case .info(let t):
+                    Label(t, systemImage: "info.circle").font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                case nil: EmptyView()
+                }
                 if let (label, url) = button {
                     Button(label) { NSWorkspace.shared.open(URL(string: url)!) }
                         .controlSize(.small).padding(.top, 2)
@@ -2485,8 +2522,38 @@ struct GuideStep: View {
 }
 
 struct OnboardingView: View {
+    @EnvironmentObject var m: Model
     @Environment(\.dismissWindow) private var dismissWindow
     @AppStorage(Pref.onboardingDone) private var done = false
+    @State private var others: [String] = []
+
+    var serviceCheck: GuideCheck {
+        m.daemonAlive ? .ok(L("The background service is running."))
+                      : .warn(L("The background service is not responding. Check the switches above, or run sudo ./install.sh again."))
+    }
+
+    var limitCheck: GuideCheck? {
+        guard m.daemonAlive else { return nil }
+        let target = Int(m.status["target_limit"] ?? "") ?? -1, shown = m.macosLimit
+        if target >= 100 || m.settings.disabled { return .ok(L("macOS has no limit right now, as ChargeSurf asked.")) }
+        if shown == target { return .ok(L("macOS shows the limit ChargeSurf set: %@.", pct(target))) }
+        return .warn(L("macOS shows %@, ChargeSurf asked for %@. Right after a change this is normal for a few minutes; if it lasts, check Battery settings.",
+                       shown > 0 ? pct(shown) : L("no limit"), pct(target)))
+    }
+
+    var othersCheck: GuideCheck {
+        others.isEmpty ? .ok(L("No other charge limiter is running."))
+                       : .warn(L("Running now: %@. Quit it before using ChargeSurf.", others.joined(separator: ", ")))
+    }
+
+    var languageCheck: GuideCheck {
+        .info(L("ChargeSurf is in %@.", Locale(identifier: appLanguage).localizedString(forIdentifier: appLanguage)?.capitalized ?? appLanguage))
+    }
+
+    var worksCheck: GuideCheck {
+        m.daemonAlive ? .ok(L("Working: %@, macOS limit %@.", m.modeName, m.macosLimit > 0 ? pct(m.macosLimit) : L("none")))
+                      : .warn(L("Not working yet. Start with step 1."))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -2500,17 +2567,22 @@ struct OnboardingView: View {
             }
             GuideStep(number: 1, icon: "checkmark.shield", title: L("Allow it in the background"),
                       text: L("After installing, macOS may show \"Background Items Added\". Keep ChargeSurf and chargesurfd switched on under Login Items & Extensions > Allow in the Background, or protection stops."),
-                      button: (L("Open Login Items"), "x-apple.systempreferences:com.apple.LoginItems-Settings.extension"))
+                      button: (L("Open Login Items"), "x-apple.systempreferences:com.apple.LoginItems-Settings.extension"),
+                      check: serviceCheck)
             GuideStep(number: 2, icon: "battery.75percent", title: L("Leave macOS's Charge Limit alone"),
                       text: L("ChargeSurf drives the Charge Limit in Battery settings itself. Changing it there fights ChargeSurf; use this app instead. If your Mac sometimes charges to 100% on its own, try turning off Optimized Battery Charging."),
-                      button: (L("Open Battery settings"), "x-apple.systempreferences:com.apple.Battery-Settings.extension"))
+                      button: (L("Open Battery settings"), "x-apple.systempreferences:com.apple.Battery-Settings.extension"),
+                      check: limitCheck)
             GuideStep(number: 3, icon: "xmark.app", title: L("Quit other charge limiters"),
-                      text: L("AlDente, batt and similar tools change the same limit. Quit them and remove them (including their helper) before using ChargeSurf."))
+                      text: L("AlDente, batt and similar tools change the same limit. Quit them and remove them (including their helper) before using ChargeSurf."),
+                      check: othersCheck)
             GuideStep(number: 4, icon: "globe", title: L("Language"),
                       text: L("ChargeSurf follows your system language. You can pick a language for ChargeSurf alone under Language & Region > Applications."),
-                      button: (L("Open Language & Region"), "x-apple.systempreferences:com.apple.Localization-Settings.extension"))
+                      button: (L("Open Language & Region"), "x-apple.systempreferences:com.apple.Localization-Settings.extension"),
+                      check: languageCheck)
             GuideStep(number: 5, icon: "checkmark.circle", title: L("Check that it works"),
-                      text: L("Click the icon in the menu bar. The panel should show a mode (for example Sailing) and \"macOS limit\" at the bottom. If it says the background service is not responding, run sudo ./install.sh again."))
+                      text: L("Click the icon in the menu bar. The panel shows the current mode, for example Sailing. If it says the background service is not responding, run sudo ./install.sh again."),
+                      check: worksCheck)
             HStack {
                 Text(L("You can open this guide again from Settings.")).font(.caption).foregroundStyle(.secondary)
                 Spacer()
@@ -2520,6 +2592,12 @@ struct OnboardingView: View {
         }
         .padding(22)
         .frame(width: 480)
+        .task {
+            while !Task.isCancelled {
+                others = otherChargeLimiters()
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
     }
 }
 
@@ -2606,7 +2684,7 @@ struct ChargeSurfApp: App {
         .menuBarExtraStyle(.window)
 
         Window(L("ChargeSurf Setup"), id: "onboarding") {
-            OnboardingView()
+            OnboardingView().environmentObject(m)
         }
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
