@@ -61,6 +61,7 @@ struct Settings: Equatable {
     var interval = 30
     var fullCharge = false, disabled = false
     var lowPower = -1        // one-shot Low Power Mode request for the daemon: -1 none, 0 off, 1 on
+    var fullChargeAt = 0     // scheduled top-up start (unix time) for the daemon, 0 = none
     var heatResume: Int { heatStop - 3 }
 
     init() {}
@@ -73,6 +74,7 @@ struct Settings: Equatable {
         fullCharge = i("full_charge", 0) != 0
         disabled = i("disabled", 0) != 0
         lowPower = [0, 1].contains(i("low_power", -1)) ? i("low_power", -1) : -1
+        fullChargeAt = max(0, i("full_charge_at", 0))
     }
 
     var fileText: String {
@@ -86,7 +88,7 @@ struct Settings: Equatable {
         interval=\(interval)
         full_charge=\(fullCharge ? 1 : 0)
         disabled=\(disabled ? 1 : 0)
-        \(lowPower >= 0 ? "low_power=\(lowPower)\n" : "")
+        \(lowPower >= 0 ? "low_power=\(lowPower)\n" : "")\(fullChargeAt > 0 ? "full_charge_at=\(fullChargeAt)\n" : "")
         """
     }
 }
@@ -110,6 +112,8 @@ enum Pref {
     static let timeCharging = "menubar.timeCharging"
     static let style = "menubar.style"              // "icon" or "text"
     static let tempUnit = "display.temperatureUnit" // "" (automatic), "c" or "f"
+    static let fullByTime = "fullBy.minutes"        // chosen time of day, minutes after midnight
+    static let fullByTarget = "fullBy.target"       // the pending "full by" moment (unix time), 0 = off
     static let onboardingDone = "onboarding.done"
     static let chargeRate = "battery.chargeRateMA"
     static let tab = "panel.tab"
@@ -271,6 +275,69 @@ enum PowerLog {
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? Data(list.map { $0.line + "\n" }.joined().utf8).write(to: url, options: .atomic)
     }
+}
+
+// MARK: - Daily stats (Stats page)
+
+/// What one day looked like, counted every few seconds while the app runs.
+/// On adapter power, each moment goes to exactly one of inRange / high / other.
+struct DayStats: Codable, Equatable {
+    var inRange = 0.0       // seconds on adapter power with the charge inside the surfing range
+    var high = 0.0          // ... outside the range, at 95% or more
+    var other = 0.0         // ... outside the range, below 95% (charging up, or a raised limit)
+    var battery = 0.0       // seconds on battery
+    var cycles: Int?        // battery cycle count, last reading of the day
+    var health: Int?        // maximum capacity in %, last reading of the day
+    var adapter: Double { inRange + high + other }
+}
+
+/// One JSON file with a year of days, keyed "yyyy-MM-dd" in local time.
+enum StatsLog {
+    static let url = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Application Support/ChargeSurf/daily-stats.json")
+    static func key(_ d: Date) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: d)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+    static func load() -> [String: DayStats] {
+        guard let data = try? Data(contentsOf: url) else { return [:] }
+        return (try? JSONDecoder().decode([String: DayStats].self, from: data)) ?? [:]
+    }
+    static func save(_ days: [String: DayStats]) {
+        let cutoff = key(Date().addingTimeInterval(-400 * 86400))
+        let kept = days.filter { $0.key >= cutoff }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let data = try? JSONEncoder().encode(kept) { try? data.write(to: url, options: .atomic) }
+    }
+}
+
+/// Totals over the last `days` days (today included).
+struct StatsSummary {
+    var days: [(date: Date, d: DayStats)]
+    var inRange = 0.0, high = 0.0, other = 0.0, battery = 0.0
+    var adapter: Double { inRange + high + other }
+    var inRangeShare: Int? { adapter >= 1800 ? Int((inRange / adapter * 100).rounded()) : nil }
+    var firstHealth: (date: Date, value: Int)? { days.first { $0.d.health != nil }.map { ($0.date, $0.d.health!) } }
+    var lastHealth: Int? { days.last { $0.d.health != nil }?.d.health }
+    var cyclesUsed: Int? {
+        guard let a = days.first(where: { $0.d.cycles != nil })?.d.cycles, let b = days.last(where: { $0.d.cycles != nil })?.d.cycles else { return nil }
+        return b - a
+    }
+
+    init(_ all: [String: DayStats], days n: Int, now: Date = Date()) {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: now)
+        days = (0..<n).reversed().compactMap { i in
+            guard let d = cal.date(byAdding: .day, value: -i, to: today) else { return nil }
+            return (d, all[StatsLog.key(d)] ?? DayStats())
+        }
+        for x in days { inRange += x.d.inRange; high += x.d.high; other += x.d.other; battery += x.d.battery }
+    }
+}
+
+func hours(_ seconds: Double) -> String {
+    let h = seconds / 3600
+    return h < 10 ? L("%@ h", h.formatted(.number.precision(.fractionLength(1)))) : L("%@ h", Int(h.rounded()).formatted())
 }
 
 func bootTime() -> Int {
@@ -644,6 +711,13 @@ final class Model: ObservableObject {
     @Published var devices: [ChargedDevice] = []
     @Published var lowPowerMode = false     // macOS Low Power Mode is active right now
     @Published var celebration: Date?       // start of the sail-across animation
+    @Published var stats: [String: DayStats] = [:]
+    @Published var fullByTarget: Date? = {
+        let t = UserDefaults.standard.double(forKey: Pref.fullByTarget)
+        return t > 0 ? Date(timeIntervalSince1970: t) : nil
+    }()
+    private var lastStatsTick: Double?
+    private var lastStatsSave = 0.0
     private var lastMode: String?
     @Published var cycles: Int?             // battery charge cycles
     @Published var health: BatteryHealth?   // as System Settings shows it
@@ -661,6 +735,7 @@ final class Model: ObservableObject {
         monitor = live ? DeviceMonitor() : nil
         if live { Notifier.shared.setUp() }
         samples = PowerLog.load()          // read-only in --preview; recording needs live
+        stats = StatsLog.load()
         refresh()
         guard live else { return }
         NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
@@ -681,10 +756,85 @@ final class Model: ObservableObject {
         if live { lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
         readBattery()
         readDevices()
+        if live { recordStats(); updateFullBy() }
         if !editing && Date().timeIntervalSince(lastSave) > 4 {
             let d = readKeyValues(configPath)
             if !d.isEmpty { settings = Settings(d) }
         }
+    }
+
+    /// Adds the time since the last refresh to today's totals. Gaps over 15 s (sleep, a stopped
+    /// app) are not counted. Written to disk about once a minute.
+    private func recordStats() {
+        let now = Date().timeIntervalSince1970
+        defer { lastStatsTick = now }
+        guard let last = lastStatsTick, case let dt = now - last, dt > 0, dt < 15 else { return }
+        let key = StatsLog.key(Date())
+        var d = stats[key] ?? DayStats()
+        if power == .battery {
+            d.battery += dt
+        } else if percent >= settings.lower - 1 && percent <= settings.upper + 1 {
+            d.inRange += dt
+        } else if percent >= 95 {
+            d.high += dt
+        } else {
+            d.other += dt
+        }
+        if let c = cycles { d.cycles = c }
+        if let h = health?.maxCapacity { d.health = h }
+        stats[key] = d
+        if now - lastStatsSave > 60 { lastStatsSave = now; StatsLog.save(stats) }
+    }
+
+    // MARK: Full by (scheduled top-up)
+
+    var fullByMinutes: Int {
+        get { UserDefaults.standard.object(forKey: Pref.fullByTime) as? Int ?? 8 * 60 }
+        set { UserDefaults.standard.set(newValue, forKey: Pref.fullByTime); objectWillChange.send() }
+    }
+    /// True when the background service is new enough to run scheduled top-ups.
+    var daemonSchedules: Bool { status["schedule"] == "1" }
+
+    /// The next time of day `minutes` after midnight, at least 15 minutes from now.
+    func nextOccurrence(_ minutes: Int) -> Date {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date()).addingTimeInterval(Double(minutes) * 60)
+        return today > Date().addingTimeInterval(900) ? today : cal.date(byAdding: .day, value: 1, to: today) ?? today
+    }
+
+    /// When charging has to start: the time to 100% at the current rate, plus 15 minutes.
+    var fullByStart: Date? {
+        guard let t = fullByTarget else { return nil }
+        let mins = (minutesToCharge(to: 100) ?? (percent >= 100 ? 0 : 150)) + 15
+        return max(Date(), t.addingTimeInterval(Double(-mins * 60)))
+    }
+
+    func setFullBy(_ on: Bool) {
+        fullByTarget = on ? nextOccurrence(fullByMinutes) : nil
+        UserDefaults.standard.set(fullByTarget?.timeIntervalSince1970 ?? 0, forKey: Pref.fullByTarget)
+        if !on, settings.fullChargeAt != 0 { settings.fullChargeAt = 0; save() }
+        updateFullBy()
+    }
+
+    func setFullByTime(_ minutes: Int) {
+        fullByMinutes = minutes
+        if fullByTarget != nil { setFullBy(true) }
+    }
+
+    /// Keeps the daemon's start time in step with the charge level, and ends the schedule once
+    /// the battery is full or the time has passed.
+    private func updateFullBy() {
+        guard let target = fullByTarget, live else { return }
+        let now = Date()
+        if now > target.addingTimeInterval(600) || (percent >= 100 && !settings.fullCharge && now > (fullByStart ?? now)) {
+            fullByTarget = nil
+            UserDefaults.standard.set(0, forKey: Pref.fullByTarget)
+            if settings.fullChargeAt != 0 { settings.fullChargeAt = 0; save() }
+            return
+        }
+        guard !settings.fullCharge, let start = fullByStart else { return }
+        let at = Int(start.timeIntervalSince1970)
+        if abs(at - settings.fullChargeAt) > 300 { settings.fullChargeAt = at; save() }
     }
 
     func celebrate() {
@@ -934,6 +1084,21 @@ final class Model: ObservableObject {
         samples = list
         cycles = 142
         health = BatteryHealth(maxCapacity: 96, condition: "Good")
+        var demo: [String: DayStats] = [:]
+        for i in 0..<30 {
+            let day = Date().addingTimeInterval(Double(-i) * 86400)
+            let weekend = [1, 7].contains(Calendar.current.component(.weekday, from: day))
+            let plugged = (weekend ? 3.5 : 7.5 + Double((i * 7) % 5) * 0.4) * 3600
+            let high = i % 9 == 4 ? 2.2 * 3600 : 0          // a top-up before a trip
+            let other = plugged * 0.04
+            demo[StatsLog.key(day)] = DayStats(inRange: plugged - other - high, high: high, other: other,
+                                               battery: (weekend ? 4 : 2.5) * 3600, cycles: 142 - i / 3, health: i > 20 ? 97 : 96)
+        }
+        stats = demo
+        if name == "fullby" {
+            fullByTarget = nextOccurrence(8 * 60)
+            status["schedule"] = "1"
+        }
 
         // Sample devices on the USB-C ports.
         devices = [
@@ -1277,6 +1442,7 @@ struct MainPage: View {
     @EnvironmentObject var m: Model
     @AppStorage(Pref.tempUnit) private var tempUnit = ""    // redraw when the unit changes
     var openSettings: () -> Void
+    var openStats: () -> Void = {}
 
     var accent: Color {
         switch m.mode {
@@ -1399,6 +1565,10 @@ struct MainPage: View {
 
             Divider()
 
+            StatsRow(open: openStats)
+
+            Divider()
+
             // Actions
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
@@ -1424,10 +1594,260 @@ struct MainPage: View {
                     Text(L("Top-up from %@ to 100%%: ≈ %@", pct(m.percent), duration(mins)))
                         .font(.caption).foregroundStyle(.secondary)
                 }
+                FullByRow().padding(.top, 6)
             }
 
             PanelFooter(openSettings: openSettings) { EmptyView() }
         }
+    }
+}
+
+/// A one-line summary on the Battery tab that opens the Stats page.
+struct StatsRow: View {
+    @EnvironmentObject var m: Model
+    var open: () -> Void
+    var body: some View {
+        let week = StatsSummary(m.stats, days: 7)
+        Button(action: open) {
+            HStack(spacing: 8) {
+                Image(systemName: "chart.bar.xaxis").foregroundStyle(Color.sea).frame(width: 18)
+                if let share = week.inRangeShare {
+                    Text(L("This week: %@ of plugged-in time in range", pct(share)))
+                } else {
+                    Text(L("Stats: collecting data"))
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .font(.caption).foregroundStyle(.primary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(L("Opens the Stats page"))
+    }
+}
+
+struct StatsBar: Identifiable {
+    var id: String { "\(date.timeIntervalSince1970)-\(kind)" }
+    let date: Date, kind: String, hours: Double
+}
+
+/// The Stats page: how plugged-in time was spent this week or month, battery health over
+/// time, and a card to share.
+struct StatsPage: View {
+    @EnvironmentObject var m: Model
+    var back: () -> Void
+    @State private var period = 7
+    @State private var copied = false
+
+    var summary: StatsSummary { StatsSummary(m.stats, days: period) }
+
+    var bars: [StatsBar] {
+        summary.days.flatMap { x in [
+            StatsBar(date: x.date, kind: L("In range"), hours: x.d.inRange / 3600),
+            StatsBar(date: x.date, kind: L("Near 100%"), hours: x.d.high / 3600),
+            StatsBar(date: x.date, kind: L("Other"), hours: x.d.other / 3600),
+        ] }
+    }
+
+    var body: some View {
+        let s = summary
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Button(action: back) { Label(L("Back"), systemImage: "chevron.left") }
+                    .buttonStyle(.borderless).keyboardShortcut(.cancelAction)
+                Spacer()
+                Text(L("Stats")).font(.headline)
+                Spacer()
+                Color.clear.frame(width: 50, height: 1)
+            }
+            Picker(L("Period"), selection: $period) {
+                Text(L("Week")).tag(7)
+                Text(L("Month")).tag(30)
+            }
+            .pickerStyle(.segmented).labelsHidden()
+
+            if let share = s.inRangeShare {
+                HStack(alignment: .center, spacing: 10) {
+                    BigNumber(text: pct(share))
+                    Text(L("of plugged-in time between %@ and %@", pct(m.settings.lower), pct(m.settings.upper)))
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+                Chart(bars) { b in
+                    BarMark(x: .value("Day", b.date, unit: .day), y: .value("Hours", b.hours))
+                        .foregroundStyle(by: .value("Kind", b.kind))
+                }
+                .chartForegroundStyleScale([L("In range"): Color.sea, L("Near 100%"): Color.orange, L("Other"): Color.gray.opacity(0.45)])
+                .chartLegend(position: .bottom, spacing: 6)
+                .chartYAxis {
+                    AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { v in
+                        AxisGridLine()
+                        AxisValueLabel { if let h = v.as(Double.self) { Text(L("%@ h", Int(h).formatted())) } }
+                    }
+                }
+                .chartXAxis {
+                    AxisMarks(values: .stride(by: .day, count: period == 7 ? 1 : 7)) { _ in
+                        AxisValueLabel(format: period == 7 ? .dateTime.weekday(.narrow) : .dateTime.day().month(.abbreviated))
+                    }
+                }
+                .frame(height: 120)
+                .accessibilityLabel(L("Plugged-in hours per day"))
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Row(title: L("Plugged in")) { Text(hours(s.adapter)).monospacedDigit() }
+                    Row(title: L("Near 100%")) { Text(hours(s.high)).monospacedDigit() }
+                    Row(title: L("On battery")) { Text(hours(s.battery)).monospacedDigit() }
+                }
+                Text(L("Without a charge limit, the battery would have sat near 100%% for most of the %@ plugged in.", hours(s.adapter)))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(L("Stats appear after about half an hour on adapter power. ChargeSurf counts while the app is running."))
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 8)
+            }
+
+            Divider()
+
+            // Battery health over time
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L("Battery health")).font(.callout.weight(.semibold))
+                let all = StatsSummary(m.stats, days: 400)
+                HStack {
+                    Text(L("Health %@", pct(m.health?.maxCapacity ?? all.lastHealth ?? 100))).monospacedDigit()
+                    Text("·").foregroundStyle(.secondary)
+                    Text(L("%d cycles", m.cycles ?? 0)).monospacedDigit()
+                }
+                .font(.callout)
+                if let first = all.firstHealth {
+                    Text(L("Since %@: %@ cycles, health %@ → %@", first.date.formatted(.dateTime.day().month(.abbreviated)),
+                           (all.cyclesUsed ?? 0).formatted(), pct(first.value), pct(all.lastHealth ?? first.value)))
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            Divider()
+
+            if s.inRangeShare != nil {
+                let card = ShareCard(summary: s, period: period, lower: m.settings.lower, upper: m.settings.upper,
+                                     health: m.health?.maxCapacity)
+                HStack(spacing: 8) {
+                    if let img = card.image() {
+                        ShareLink(item: Image(nsImage: img), preview: SharePreview("ChargeSurf", image: Image(nsImage: img))) {
+                            Label(L("Share"), systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                        }
+                        Button {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.writeObjects([img])
+                            copied = true
+                        } label: {
+                            Label(copied ? L("Copied") : L("Copy image"), systemImage: copied ? "checkmark" : "doc.on.doc")
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+                .controlSize(.regular)
+                .onChange(of: period) { _, _ in copied = false }
+            }
+        }
+    }
+}
+
+/// The image people share: the week or month in one card, in the app icon's sea colors.
+struct ShareCard: View {
+    let summary: StatsSummary, period: Int, lower: Int, upper: Int, health: Int?
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            LinearGradient(colors: [Color(red: 0.12, green: 0.56, blue: 0.70), Color(red: 0.04, green: 0.15, blue: 0.27)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            VStack(spacing: 0) {
+                Spacer()
+                ZStack {
+                    Wave(phase: 0.1, amplitude: 4, wavelength: 90, baseline: 0.35).fill(Color.white.opacity(0.08))
+                    Wave(phase: 0.55, amplitude: 5, wavelength: 120, baseline: 0.55).fill(Color.white.opacity(0.10))
+                }
+                .frame(height: 70)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Image(systemName: "sailboat.fill")
+                    Text("ChargeSurf").fontWeight(.semibold)
+                    Spacer()
+                    Text(period == 7 ? L("This week") : L("Last 30 days")).opacity(0.8)
+                }
+                .font(.system(size: 13))
+                Spacer(minLength: 4)
+                Text(pct(summary.inRangeShare ?? 0)).font(.system(size: 54, weight: .bold, design: .rounded))
+                Text(L("of plugged-in time between %@ and %@", pct(lower), pct(upper)))
+                    .font(.system(size: 14, weight: .medium)).opacity(0.9)
+                Spacer(minLength: 4)
+                HStack(spacing: 14) {
+                    Label(hours(summary.adapter), systemImage: "powerplug")
+                    Label(hours(summary.high), systemImage: "battery.100percent")
+                    if let h = health { Label(pct(h), systemImage: "heart") }
+                }
+                .font(.system(size: 12, weight: .medium)).opacity(0.9)
+                Text("mirakoz.github.io/ChargeSurf").font(.system(size: 10)).opacity(0.6)
+            }
+            .padding(20)
+        }
+        .foregroundStyle(.white)
+        .frame(width: 360, height: 220)
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+    }
+
+    /// A 3x PNG-ready image of the card, for sharing or copying.
+    @MainActor func image() -> NSImage? {
+        let r = ImageRenderer(content: self.environment(\.colorScheme, .dark))
+        r.scale = 3
+        return r.nsImage
+    }
+}
+
+/// "Full by" on the Battery tab: a time of day and a switch. The top-up starts on its own,
+/// as late as possible, so the battery spends the least time at 100%.
+struct FullByRow: View {
+    @EnvironmentObject var m: Model
+
+    var time: Binding<Date> {
+        Binding(get: { Calendar.current.startOfDay(for: Date()).addingTimeInterval(Double(m.fullByMinutes) * 60) },
+                set: { d in
+                    let c = Calendar.current.dateComponents([.hour, .minute], from: d)
+                    m.setFullByTime((c.hour ?? 8) * 60 + (c.minute ?? 0))
+                })
+    }
+
+    var caption: (String, Bool)? {
+        guard let t = m.fullByTarget else { return nil }
+        if !m.daemonSchedules { return (L("Needs the updated background service: run sudo ./install.sh again."), true) }
+        let clock = t.formatted(date: .omitted, time: .shortened)
+        if m.settings.fullCharge { return (L("Charging to 100%% for %@", clock), false) }
+        let day = Calendar.current.isDateInToday(t) ? L("Today, %@", clock) : L("Tomorrow, %@", clock)
+        let start = (m.fullByStart ?? t).formatted(date: .omitted, time: .shortened)
+        return (L("%@ · starts charging around %@", day, start), false)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 8) {
+                Image(systemName: "alarm").foregroundStyle(m.fullByTarget != nil ? Color.green : Color.secondary).frame(width: 18)
+                Text(L("Full by")).font(.callout)
+                DatePicker(L("Full by"), selection: time, displayedComponents: .hourAndMinute)
+                    .labelsHidden().datePickerStyle(.field).fixedSize()
+                Spacer()
+                Toggle(L("Full by"), isOn: Binding(get: { m.fullByTarget != nil }, set: { m.setFullBy($0) }))
+                    .labelsHidden().toggleStyle(AppSwitchStyle()).controlSize(.small)
+            }
+            if let (text, warn) = caption {
+                Text(text).font(.caption).foregroundStyle(warn ? Color.orange : Color.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(L("Tops up as late as possible, so the battery is full on time but sits at 100% only briefly."))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .disabled(m.settings.disabled)
     }
 }
 
@@ -1906,6 +2326,7 @@ struct PanelFooter<Leading: View>: View {
 struct PanelShortcuts: View {
     let openSettings: () -> Void
     let select: (String) -> Void
+    let openStats: () -> Void
     var body: some View {
         ZStack {
             Button("", action: openSettings).keyboardShortcut(",", modifiers: .command)
@@ -1913,6 +2334,7 @@ struct PanelShortcuts: View {
             Button("") { select("battery") }.keyboardShortcut("1", modifiers: .command)
             Button("") { select("power") }.keyboardShortcut("2", modifiers: .command)
             Button("") { select("devices") }.keyboardShortcut("3", modifiers: .command)
+            Button("", action: openStats).keyboardShortcut("4", modifiers: .command)
         }
         .buttonStyle(.plain).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
     }
@@ -1921,12 +2343,15 @@ struct PanelShortcuts: View {
 struct Panel: View {
     @EnvironmentObject var m: Model
     @State var showSettings = false
+    @State var showStats = false
     @State var tab = UserDefaults.standard.string(forKey: Pref.tab) ?? "battery"
 
     var body: some View {
         Group {
             if showSettings {
                 SettingsPage(back: { showSettings = false })
+            } else if showStats {
+                StatsPage(back: { showStats = false })
             } else {
                 VStack(spacing: 14) {
                     Picker(L("View"), selection: $tab) {
@@ -1941,7 +2366,7 @@ struct Panel: View {
                     } else if tab == "devices" {
                         DevicesPage(openSettings: { showSettings = true })
                     } else {
-                        MainPage(openSettings: { showSettings = true })
+                        MainPage(openSettings: { showSettings = true }, openStats: { showStats = true })
                     }
                 }
             }
@@ -1949,7 +2374,9 @@ struct Panel: View {
         .padding(16)
         .frame(width: 300)
         .background {
-            PanelShortcuts(openSettings: { showSettings = true }, select: { tab = $0; showSettings = false })
+            PanelShortcuts(openSettings: { showSettings = true; showStats = false },
+                           select: { tab = $0; showSettings = false; showStats = false },
+                           openStats: { showStats = true; showSettings = false })
         }
         .overlay(alignment: .bottom) {
             if let c = m.celebration { SailAcross(start: c) }
@@ -2134,6 +2561,10 @@ struct ChargeSurfApp: App {
                 switch page {
                 case "menubar": content = AnyView(MenuBarLabel().font(.system(size: 13)).padding(.horizontal, 8).padding(.vertical, 3))
                 case "settings": content = AnyView(Panel(showSettings: true))
+                case "stats": content = AnyView(Panel(showStats: true))
+                case "sharecard":
+                    let s = StatsSummary(model.stats, days: 7)
+                    content = AnyView(ShareCard(summary: s, period: 7, lower: 60, upper: 80, health: 96))
                 case "power": content = AnyView(Panel(tab: "power"))
                 case "devices": content = AnyView(Panel(tab: "devices"))
                 case "onboarding": content = AnyView(OnboardingView())

@@ -23,11 +23,18 @@
 // request (low_power=0|1) into the config file; the daemon applies it to the battery power
 // profile with pmset and removes the request.
 //
+// Scheduled top-up ("full by"): the app writes full_charge_at=<unix time> when the top-up
+// has to start for the battery to be full at the chosen time. The daemon schedules a wake a
+// minute earlier (pmset schedule wake, owner "ChargeSurf"), so it also works with the lid
+// closed on adapter power, and turns the top-up on when the time comes. While applying it, a
+// short power assertion keeps the Mac awake; charging then continues in sleep.
+//
 // Usage (root): chargesurfd run | status | reset
 
 #import <Foundation/Foundation.h>
 #import <IOKit/ps/IOPowerSources.h>
 #import <IOKit/ps/IOPSKeys.h>
+#import <IOKit/pwr_mgt/IOPMLib.h>
 #include <dlfcn.h>
 #include <math.h>
 #include <spawn.h>
@@ -53,6 +60,7 @@ typedef struct {
     double heat_stop, heat_resume;
     int interval, full_charge, disabled;
     int low_power;   // one-shot request from the app: -1 none, 0 off, 1 on
+    long full_charge_at;   // scheduled top-up start (unix time), 0 = none
 } Config;
 enum { MODE_CHARGE, MODE_SAIL };
 
@@ -71,7 +79,7 @@ static void log_msg(const char *fmt, ...) {
 // ---- Config -------------------------------------------------------------------
 
 static Config config_read(void) {
-    Config c = { 60, 80, 1, 35.0, 32.0, 30, 0, 0, -1 };
+    Config c = { 60, 80, 1, 35.0, 32.0, 30, 0, 0, -1, 0 };
     FILE *f = fopen(CONFIG_PATH, "r");
     if (f) {
         char line[128];
@@ -87,6 +95,7 @@ static Config config_read(void) {
             else if (!strcmp(k, "full_charge")) c.full_charge = v != 0;
             else if (!strcmp(k, "disabled")) c.disabled = v != 0;
             else if (!strcmp(k, "low_power")) c.low_power = v == 0 || v == 1 ? (int)v : -1;
+            else if (!strcmp(k, "full_charge_at")) c.full_charge_at = v > 0 ? (long)v : 0;
         }
         fclose(f);
     }
@@ -109,6 +118,7 @@ static void config_write(const Config *c) {
             c->lower, c->upper, c->heat_enabled, c->heat_stop, c->heat_resume,
             c->interval, c->full_charge, c->disabled);
     if (c->low_power == 0 || c->low_power == 1) fprintf(f, "low_power=%d\n", c->low_power);
+    if (c->full_charge_at > 0) fprintf(f, "full_charge_at=%ld\n", c->full_charge_at);
     fclose(f);
 }
 
@@ -296,6 +306,19 @@ static int low_power_apply(int on) {
     return 0;
 }
 
+// Schedules (or cancels) a wake for a scheduled top-up: pmset schedule [cancel] wake "MM/dd/yy HH:mm:ss" ChargeSurf
+static int wake_schedule(long when, int cancel) {
+    char date[32]; time_t t = (time_t)when;
+    strftime(date, sizeof date, "%m/%d/%y %H:%M:%S", localtime(&t));
+    char *argv_set[] = { "/usr/bin/pmset", "schedule", "wake", date, "ChargeSurf", NULL };
+    char *argv_cancel[] = { "/usr/bin/pmset", "schedule", "cancel", "wake", date, "ChargeSurf", NULL };
+    char **argv = cancel ? argv_cancel : argv_set;
+    pid_t pid; int st = 0;
+    if (posix_spawn(&pid, argv[0], NULL, NULL, argv, environ)) return -1;
+    if (waitpid(pid, &st, 0) < 0 || !WIFEXITED(st) || WEXITSTATUS(st)) return -2;
+    return 0;
+}
+
 // ---- Daemon -------------------------------------------------------------------------
 
 static void status_write(int pct, int ac, double t, const char *mode, int target, int registered, const Config *c) {
@@ -306,6 +329,7 @@ static void status_write(int pct, int ac, double t, const char *mode, int target
             z, pct, ac, t, mode, target, registered);
     fprintf(f, "lower=%d\nupper=%d\nheat_protection=%d\nheat_stop=%.1f\nheat_resume=%.1f\nfull_charge=%d\ndisabled=%d\n",
             c->lower, c->upper, c->heat_enabled, c->heat_stop, c->heat_resume, c->full_charge, c->disabled);
+    fprintf(f, "full_charge_at=%ld\nschedule=1\n", c->full_charge_at);   // schedule=1: this daemon knows full_charge_at
     fclose(f);
     rename(STATUS_PATH ".tmp", STATUS_PATH);
 }
@@ -334,6 +358,8 @@ static int run_daemon(void) {
     int prev_full = c.full_charge, prev_disabled = c.disabled;
     time_t last_summary = 0, window = time(NULL);
     int token = 0; notify_register_check(CONFIG_NOTIFICATION, &token);
+    long wake_at = 0;                       // the wake this daemon scheduled, 0 = none
+    IOPMAssertionID awake = kIOPMNullAssertionID;
     log_msg("started: percent=%d adapter=%d mode=%s%s%s", pct, ac, mode == MODE_CHARGE ? "charging" : "sailing",
             c.full_charge ? " +full_charge" : "", c.disabled ? " +disabled" : "");
 
@@ -344,6 +370,26 @@ static int run_daemon(void) {
             if (r) log_msg("ERROR: could not turn Low Power Mode %s (code %d)", c.low_power ? "on" : "off", r);
             else log_msg("Low Power Mode %s (battery profile)", c.low_power ? "on" : "off");
             c.low_power = -1; config_write(&c);
+        }
+        // Scheduled top-up: keep one wake scheduled a minute before the start, and start the
+        // top-up when the time comes (up to 90 s early, so a scheduled wake is enough).
+        if (c.full_charge_at > 0 && c.full_charge_at - 60 != wake_at) {
+            if (wake_at) wake_schedule(wake_at, 1);
+            wake_at = 0;
+            if (c.full_charge_at - 60 > time(NULL)) {
+                if (wake_schedule(c.full_charge_at - 60, 0)) log_msg("WARNING: could not schedule a wake for the top-up");
+                else wake_at = c.full_charge_at - 60;
+            }
+        } else if (c.full_charge_at == 0 && wake_at) {
+            wake_schedule(wake_at, 1); wake_at = 0;
+        }
+        if (c.full_charge_at > 0 && time(NULL) >= c.full_charge_at - 90) {
+            c.full_charge = 1; c.full_charge_at = 0; config_write(&c);
+            if (wake_at) { wake_schedule(wake_at, 1); wake_at = 0; }
+            log_msg("scheduled top-up started");
+            if (awake == kIOPMNullAssertionID)
+                IOPMAssertionCreateWithName(kIOPMAssertionTypePreventSystemSleep, kIOPMAssertionLevelOn,
+                                            CFSTR("ChargeSurf scheduled top-up"), &awake);
         }
         if (battery_read(&pct, &ac, &charging)) { sleep(c.interval); continue; }
         double t = battery_temp();
@@ -431,6 +477,8 @@ static int run_daemon(void) {
         const char *mode_name = c.disabled ? "disabled" : hot ? "heat_protection" : c.full_charge ? "full_charge"
                               : mode == MODE_CHARGE ? "charging" : "sailing";
         status_write(pct, ac, t, mode_name, target, registered, &c);
+        // The top-up limit is applied now; let the Mac sleep again (charging continues in sleep).
+        if (awake != kIOPMNullAssertionID) { IOPMAssertionRelease(awake); awake = kIOPMNullAssertionID; }
         if (time(NULL) - last_summary >= 1800) {
             log_msg("summary: percent=%d adapter=%d %.1f C mode=%s target=%d macos=%d", pct, ac, t, mode_name, target, registered);
             last_summary = time(NULL);
@@ -444,6 +492,8 @@ static int run_daemon(void) {
     }
     // Do not leave a low heat-protection limit behind.
     if (hot) { Config d = config_read(); if (!d.full_charge && !d.disabled) set_target(mode == MODE_CHARGE ? d.upper : sail_target); }
+    if (wake_at) wake_schedule(wake_at, 1);
+    if (awake != kIOPMNullAssertionID) IOPMAssertionRelease(awake);
     log_msg("stopped (macOS limit left in place)");
     return 0;
 }
