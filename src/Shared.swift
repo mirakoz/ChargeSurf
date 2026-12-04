@@ -53,7 +53,7 @@ enum Mode {
     }
     static func name(_ mode: String) -> String {
         switch mode {
-        case "sailing": return L("Sailing")
+        case "sailing": return L("Holding")
         case "charging": return L("Charging")
         case "heat_protection": return L("Heat protection")
         case "full_charge": return L("Full charge")

@@ -15,7 +15,9 @@ pkill -x ChargeSurfWidget 2>/dev/null || true   # an old widget process would re
 rm -rf "$APP"
 cp -R build/ChargeSurf.app "$DEST/"
 xattr -cr "$APP"
-# The widget extension is signed first, with its sandbox entitlements, then the app around it.
+# The bundled background service and the widget extension (with its sandbox entitlements)
+# are signed first, then the app around them.
+codesign --force -s - "$APP/Contents/Resources/helper/build/chargesurfd"
 codesign --force -s - --entitlements resources/ChargeSurfWidget.entitlements "$APP/Contents/PlugIns/ChargeSurfWidget.appex"
 codesign --force -s - "$APP"
 # Register the new copy so the widget gallery sees the current widget extension.

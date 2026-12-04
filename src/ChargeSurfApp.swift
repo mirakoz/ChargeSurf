@@ -31,7 +31,7 @@ var useFahrenheit: Bool {
     default: return Locale.current.measurementSystem == .us
     }
 }
-func temp(_ c: Int) -> String { useFahrenheit ? "\(Int((Double(c) * 9 / 5 + 32).rounded())) °F" : "\(c) °C" }
+func temp(_ c: Int) -> String { useFahrenheit ? "\(Int((Double(c) * 9 / 5 + 32).rounded()))\u{00A0}°F" : "\(c)\u{00A0}°C" }
 func temp(_ c: Double) -> String { useFahrenheit ? fmt(c * 9 / 5 + 32, "°F", digits: 1) : fmt(c, "°C", digits: 1) }
 
 /// Compact form for the menu bar: "3:05".
@@ -47,6 +47,8 @@ struct Settings: Equatable {
     var fullCharge = false, disabled = false
     var lowPower = -1        // one-shot Low Power Mode request for the daemon: -1 none, 0 off, 1 on
     var fullChargeAt = 0     // scheduled top-up start (unix time) for the daemon, 0 = none
+    var sleepStop = false    // pause charging while the Mac sleeps
+    var lowPowerBelow = 0    // turn Low Power Mode on at or below this percentage on battery, 0 = off
     var heatResume: Int { heatStop - 3 }
 
     init() {}
@@ -60,6 +62,8 @@ struct Settings: Equatable {
         disabled = i("disabled", 0) != 0
         lowPower = [0, 1].contains(i("low_power", -1)) ? i("low_power", -1) : -1
         fullChargeAt = max(0, i("full_charge_at", 0))
+        sleepStop = i("sleep_stop", 0) != 0
+        lowPowerBelow = (5...95).contains(i("low_power_below", 0)) ? i("low_power_below", 0) : 0
     }
 
     var fileText: String {
@@ -73,7 +77,7 @@ struct Settings: Equatable {
         interval=\(interval)
         full_charge=\(fullCharge ? 1 : 0)
         disabled=\(disabled ? 1 : 0)
-        \(lowPower >= 0 ? "low_power=\(lowPower)\n" : "")\(fullChargeAt > 0 ? "full_charge_at=\(fullChargeAt)\n" : "")
+        \(lowPower >= 0 ? "low_power=\(lowPower)\n" : "")\(fullChargeAt > 0 ? "full_charge_at=\(fullChargeAt)\n" : "")\(sleepStop ? "sleep_stop=1\n" : "")\(lowPowerBelow > 0 ? "low_power_below=\(lowPowerBelow)\n" : "")
         """
     }
 }
@@ -94,6 +98,8 @@ enum Pref {
     static let chargeRate = "battery.chargeRateMA"
     static let tab = "panel.tab"
     static let notifyFull = "devices.notifyFull"
+    static let hardwarePercent = "display.hardwarePercent"   // show the battery's own charge level instead of macOS's
+    static let section = "window.section"
 }
 
 // MARK: - Notifications
@@ -727,6 +733,10 @@ final class Model: ObservableObject {
     @Published var settings = Settings()
     @Published var status: [String: String] = [:]
     @Published var percent = 0
+    @Published var rawPercent: Int?         // the battery's own level (remaining / full-charge capacity)
+    @Published var section = WindowSection.normalized(UserDefaults.standard.string(forKey: Pref.section) ?? "battery") {   // main window page
+        didSet { UserDefaults.standard.set(section, forKey: Pref.section) }
+    }
     @Published var power = PowerState.idle
     @Published var amps = 0                 // mA, positive = charging
     @Published var capacity = 0             // full-charge capacity, mAh
@@ -859,6 +869,12 @@ final class Model: ObservableObject {
     }
     /// True when the background service is new enough to run scheduled top-ups.
     var daemonSchedules: Bool { status["schedule"] == "1" }
+    /// The installed daemon knows sleep_stop and low_power_below.
+    var daemonHasSleepAndAutoLowPower: Bool { (Int(status["features"] ?? "") ?? 0) >= 2 }
+    /// The percentage to show: macOS's, or the battery's own level if the user chose that.
+    var shownPercent: Int {
+        UserDefaults.standard.bool(forKey: Pref.hardwarePercent) ? (rawPercent ?? percent) : percent
+    }
 
     /// The next time of day `minutes` after midnight, at least 15 minutes from now.
     func nextOccurrence(_ minutes: Int) -> Date {
@@ -947,6 +963,10 @@ final class Model: ObservableObject {
             let cap = capacity > 0 ? 0.7 * Double(capacity) : 4000
             if ma > 300 { adapterRate = min(ma, cap) }
         }
+        if let bd = Model.smartBattery("BatteryData") as? [String: Any],
+           let rem = (bd["RemainingCapacity"] as? NSNumber)?.doubleValue, let full = (bd["FullChargeCapacity"] as? NSNumber)?.doubleValue, full > 0 {
+            rawPercent = min(100, Int((rem / full * 100).rounded()))
+        } else { rawPercent = nil }
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let list = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else { return }
         for source in list {
@@ -1104,12 +1124,41 @@ final class Model: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.refresh() }
     }
 
+    /// chargesurf:// links, for the Shortcuts app ("Open URLs") and scripts:
+    ///   chargesurf://topup/on|off|toggle        chargesurf://protection/on|off|toggle
+    ///   chargesurf://lowpower/on|off            chargesurf://limit?upper=80&lower=60
+    ///   chargesurf://sleep/on|off               chargesurf://open[/overview|charge|energy|devices|stats|settings]
+    /// Returns the window page to open, if the link asks for one.
+    @discardableResult
+    func handle(url: URL) -> String? {
+        guard url.scheme?.lowercased() == "chargesurf" else { return nil }
+        let command = (url.host ?? "").lowercased()
+        let arg = url.pathComponents.dropFirst().first?.lowercased() ?? ""
+        func flag(_ current: Bool) -> Bool { arg == "off" || arg == "0" ? false : arg == "toggle" ? !current : true }
+        let query = Dictionary(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.compactMap { q in
+            q.value.flatMap(Int.init).map { (q.name.lowercased(), $0) } } ?? [], uniquingKeysWith: { $1 })
+        switch command {
+        case "topup", "top-up", "full": settings.fullCharge = flag(settings.fullCharge); save()
+        case "protection": settings.disabled = !flag(!settings.disabled); save()
+        case "lowpower", "low-power": setLowPower(flag(lowPowerMode))
+        case "sleep": settings.sleepStop = flag(settings.sleepStop); save()
+        case "limit", "range":
+            if let u = query["upper"] { settings.upper = u }
+            if let l = query["lower"] { settings.lower = l }
+            save()
+        case "open", "": return arg == "settings" ? "settings" : WindowSection.normalized(arg)
+        default: NSLog("ChargeSurf: unknown link %@", url.absoluteString)
+        }
+        return nil
+    }
+
     /// Fixed sample states for README screenshots (--preview ... --demo NAME).
     func applyDemo(_ name: String) {
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HH:mm:ss"
         settings = Settings()
         capacity = 6091; adapterRate = 3600; timeToEmpty = nil; timeToFull = nil
-        var s = ["time": f.string(from: Date()), "temperature": "30.6"]
+        var s = ["time": f.string(from: Date()), "temperature": "30.6", "features": "2"]
+        if name == "noservice" { s["time"] = "2000-01-01 00:00:00" }
         switch name {
         case "charging":
             percent = 54; power = .charging; amps = 3700
@@ -1186,14 +1235,74 @@ final class Model: ObservableObject {
 
     var daemonAlive: Bool { daemonIsAlive(status, interval: settings.interval) }
 
+    // MARK: Background service: set up, repair, update, remove (no Terminal)
+
+    @Published var helperBusy = false
+    @Published var helperMessage: String?
+
+    /// The running service is older than this app (it lacks sleep and automatic Low Power Mode).
+    var needsUpdate: Bool { daemonAlive && !daemonHasSleepAndAutoLowPower }
+
+    /// What is wrong with the background service, in one sentence, and the button that fixes it.
+    var serviceIssue: (text: String, button: String, loginItems: Bool)? {
+        if !daemonAlive && !Helper.installed {
+            return (L("ChargeSurf needs to finish setting up. You'll be asked for your password."), L("Finish Setup…"), false)
+        }
+        if !daemonAlive {
+            return (L("ChargeSurf isn't running in the background. Check that it is allowed in Login Items, or repair it (you'll be asked for your password)."), L("Fix…"), true)
+        }
+        if needsUpdate {
+            return (L("ChargeSurf needs a quick update to use all features. You'll be asked for your password."), L("Update…"), false)
+        }
+        return nil
+    }
+
+    func fixService() {
+        guard !helperBusy else { return }
+        helperBusy = true; helperMessage = nil
+        Task {
+            let r = await Helper.install()
+            helperBusy = false
+            switch r {
+            case .done: helperMessage = nil; refreshSoon()
+            case .cancelled: break
+            case .failed(let e): helperMessage = e.isEmpty ? L("It didn't work. Open the log in Settings > Advanced for details.") : e
+            }
+        }
+    }
+
+    func uninstallEverything() {
+        guard !helperBusy else { return }
+        helperBusy = true; helperMessage = nil
+        Task {
+            let r = await Helper.uninstall()
+            helperBusy = false
+            switch r {
+            case .done: NSApp.terminate(nil)
+            case .cancelled: break
+            case .failed(let e): helperMessage = e
+            }
+        }
+    }
+
+    /// Reads the status again a few times after the service was (re)installed.
+    func refreshSoon() {
+        Task {
+            for _ in 0..<6 {
+                try? await Task.sleep(for: .seconds(2))
+                refresh()
+            }
+        }
+    }
+
     var icon: String { daemonAlive ? Mode.symbol(mode) : "exclamationmark.triangle" }
 
     /// One word for the text menu bar style, above the percentage.
     var menuWord: String {
-        if !daemonAlive { return L("CHECK") }
+        if !daemonAlive { return L("ATTENTION") }
         if power == .battery { return L("ON BATTERY") }
         switch mode {
-        case "sailing": return L("SAILING")
+        case "sailing": return L("HOLDING")
         case "charging": return L("CHARGING")
         case "heat_protection": return L("COOLING")
         case "full_charge": return L("TOP-UP")
@@ -1206,10 +1315,10 @@ final class Model: ObservableObject {
 
     var modeDetail: String {
         switch mode {
-        case "sailing": return L("Won't charge until below %@", pct(settings.lower))
+        case "sailing": return L("Charges again below %@", pct(settings.lower))
         case "charging": return L("Charging up to %@", pct(settings.upper))
         case "heat_protection": return L("Battery is hot, charging paused")
-        case "full_charge": return L("Charging to 100%, then back to surfing")
+        case "full_charge": return L("Charging to 100%, then back to the charge range")
         case "disabled": return L("macOS default charging")
         default: return ""
         }
@@ -1219,9 +1328,77 @@ final class Model: ObservableObject {
         switch power {
         case .charging: return L("Battery charging")
         case .idle: return L("Running on adapter")
-        case .draining: return L("Plugged in, draining to limit")
+        case .draining: return L("Plugged in, using the battery for a moment")
         case .battery: return L("Running on battery")
         }
+    }
+
+    /// On battery the mode card says what happens when the Mac is plugged in,
+    /// not what the daemon is doing (nothing charges on battery).
+    var onBatteryCard: Bool { power == .battery && daemonAlive && !settings.disabled }
+
+    var cardTitle: String {
+        if onBatteryCard { return L("On battery") }
+        return mode == "sailing" ? L("Holding at %@", pct(shownPercent)) : modeName
+    }
+
+    var cardDetail: String {
+        guard onBatteryCard else { return modeDetail }
+        if settings.fullCharge { return L("When plugged in, charges to 100%") }
+        if percent >= settings.lower { return L("When plugged in, charges only if below %@", pct(settings.lower)) }
+        return L("When plugged in, charges up to %@", pct(settings.upper))
+    }
+
+    // MARK: Panel wording: one headline and one or two short lines per state.
+
+    var headline: String {
+        if !daemonAlive { return L("Your battery isn't protected right now") }
+        if settings.disabled { return L("ChargeSurf is paused") }
+        if power == .battery { return L("On battery") }
+        switch mode {
+        case "sailing": return L("Holding at %@", pct(shownPercent))
+        case "charging": return L("Charging to %@", pct(settings.upper))
+        case "full_charge": return L("Charging to 100%")
+        case "heat_protection": return L("Paused: battery is warm")
+        default: return modeName
+        }
+    }
+
+    /// "About 26 min left", while the Mac is really charging toward a target.
+    var chargeTimeLeft: String? {
+        guard let target = chargeTarget, let mins = minutesToCharge(to: target) else { return nil }
+        return L("About %@ left", duration(mins))
+    }
+
+    var sublines: [String] {
+        if !daemonAlive { return [L("ChargeSurf isn't running in the background")] }
+        if settings.disabled { return [L("Your Mac charges to 100% as usual")] }
+        if power == .battery { return [timeToEmpty.map { L("%@ left", duration($0)) }, cardDetail].compactMap { $0 } }
+        switch mode {
+        case "sailing":
+            return power == .draining ? [L("Plugged in, using the battery for a moment")]
+                                      : [L("Running on adapter"), L("Charges again below %@", pct(settings.lower))]
+        case "charging": return [chargeTimeLeft].compactMap { $0 }
+        case "full_charge": return [chargeTimeLeft, L("Then back to %@–%@", pct(settings.lower), pct(settings.upper))].compactMap { $0 }
+        case "heat_protection":
+            if let t = temperature { return [L("%@ now, charging resumes at %@", temp(t), temp(settings.heatResume))] }
+            return [L("Charging resumes at %@", temp(settings.heatResume))]
+        default: return [modeDetail].filter { !$0.isEmpty }
+        }
+    }
+
+    var headIcon: String {
+        if !daemonAlive { return "exclamationmark.triangle.fill" }
+        if settings.disabled { return "pause.circle" }
+        if power == .battery { return "battery.75percent" }
+        return Mode.symbol(mode)
+    }
+
+    var headColor: Color {
+        if !daemonAlive { return .red }
+        if settings.disabled { return .gray }
+        if power == .battery { return .secondary }
+        return Mode.color(mode)
     }
 
     /// Second header line: time left on battery, or time to the current charge target.
@@ -1248,6 +1425,21 @@ struct AppSwitchStyle: ToggleStyle {
     }
 }
 
+/// A switch row for Forms: the label on the left and the switch at the trailing edge.
+struct FormSwitch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack {
+            configuration.label
+            Spacer(minLength: 12)
+            if isPreview {
+                PreviewSwitch(configuration: configuration).labelsHidden()
+            } else {
+                Toggle("", isOn: configuration.$isOn).labelsHidden().toggleStyle(.switch)
+            }
+        }
+    }
+}
+
 struct PreviewSwitch: View {
     let configuration: ToggleStyleConfiguration
     @Environment(\.labelsVisibility) private var labels
@@ -1261,6 +1453,15 @@ struct PreviewSwitch: View {
                             .frame(width: 16, height: 16).padding(1)
                     }
             }
+    }
+}
+
+/// True inside the main window, where the panel's footer and back buttons are not shown.
+private struct InWindowKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var inWindow: Bool {
+        get { self[InWindowKey.self] }
+        set { self[InWindowKey.self] = newValue }
     }
 }
 
@@ -1386,6 +1587,7 @@ struct SailAcross: View {
 struct RangeSlider: View {
     @EnvironmentObject var m: Model
     let color: Color
+    var editable = true
     enum Handle: Hashable { case lower, upper }
     @FocusState private var focus: Handle?
     private let hc = HighContrast()
@@ -1410,10 +1612,10 @@ struct RangeSlider: View {
                 Capsule().fill(Color.primary.opacity(hc.on ? 0.25 : 0.1))
                     .frame(width: g.size.width - 4, height: 6).position(x: g.size.width / 2, y: 26)
                     .accessibilityHidden(true)
-                Capsule().fill(color.opacity(hc.on ? 0.85 : 0.5))
+                Capsule().fill(color.opacity(hc.on ? 1 : 0.8))
                     .frame(width: max(hi - lo, 6), height: 6).position(x: (lo + hi) / 2, y: 26)
                     .accessibilityHidden(true)
-                ForEach([Handle.lower, .upper], id: \.self) { h in
+                ForEach(editable ? [Handle.lower, .upper] : [], id: \.self) { h in
                     Circle().fill(Color.white)
                         .shadow(color: .black.opacity(0.3), radius: 1, y: 0.5)
                         .overlay(Circle().strokeBorder(focus == h ? Color.accentColor : Color.black.opacity(hc.on ? 0.5 : 0.12),
@@ -1438,8 +1640,9 @@ struct RangeSlider: View {
             .coordinateSpace(name: "surf")
         }
         .frame(height: 36)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(L("Surfing range"))
+        .accessibilityElement(children: editable ? .contain : .ignore)
+        .accessibilityLabel(editable ? L("Charge range")
+                            : L("Charge range %@ to %@, battery at %@", pct(m.settings.lower), pct(m.settings.upper), pct(m.percent)))
     }
 }
 
@@ -1456,185 +1659,38 @@ struct Row<Trailing: View>: View {
     }
 }
 
-struct MainPage: View {
+/// The surfing range as a bar with the battery level on it, plus how long charging to the top takes.
+struct RangeSummary: View {
     @EnvironmentObject var m: Model
-    @AppStorage(Pref.tempUnit) private var tempUnit = ""    // redraw when the unit changes
-    var openSettings: () -> Void
-    var openStats: () -> Void = {}
-
-    var accent: Color { Mode.color(m.mode) }
-
+    var change: (() -> Void)? = nil
+    var editable = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            // Header
-            HStack(alignment: .center) {
-                BigNumber(text: pct(m.percent))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(m.powerText).font(.callout.weight(.medium))
-                    if let tt = m.timeText {
-                        Label(tt, systemImage: "clock").font(.caption).foregroundStyle(.secondary)
-                    }
-                    if let t = m.temperature {
-                        Label(temp(t), systemImage: "thermometer.medium")
-                            .font(.caption).foregroundStyle(t >= Double(m.settings.heatStop) ? .orange : .secondary)
-                    }
-                    let health = [m.health?.maxCapacity.map { L("Health %@", pct($0)) }, m.cycles.map { L("%d cycles", $0) }].compactMap { $0 }
-                    if !health.isEmpty {
-                        Label(health.joined(separator: " · "), systemImage: "heart")
-                            .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                    }
-                    if let cond = m.health?.condition, !["Good", "Normal"].contains(cond) {
-                        Label(L("Service recommended"), systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption).foregroundStyle(.orange)
-                    }
-                }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text(editable ? L("Lower and upper limit") : L("Charge range")).font(editable ? .callout : .callout.weight(.semibold))
+                if let change { Button(L("Change"), action: change).buttonStyle(.link).font(.caption) }
                 Spacer()
+                Text("\(pct(m.settings.lower)) – \(pct(m.settings.upper))")
+                    .font(.callout).monospacedDigit().foregroundStyle(.secondary)
             }
-            .accessibilityElement(children: .combine)
-
-            // Mode card
-            HStack(spacing: 10) {
-                Group {
-                    if m.icon == "sailboat.fill" { BobbingBoat() } else { Image(systemName: m.icon) }
-                }
-                .font(.title3).foregroundStyle(accent).frame(width: 26)
-                .contentShape(Rectangle())
-                .onTapGesture { m.celebrate() }
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(m.modeName).font(.callout.weight(.semibold))
-                    Text(m.modeDetail).font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-            }
-            .padding(10)
-            .card(accent, 0.1)
-            .accessibilityElement(children: .combine)
-            .help(m.macosLimit > 0 ? L("macOS limit %@", pct(m.macosLimit)) : L("No macOS limit"))
-
-            // Low Power Mode, offered only on battery
-            if m.power == .battery {
-                let on = m.lowPowerShown
-                HStack(spacing: 10) {
-                    Image(systemName: "battery.25percent")
-                        .font(.title3).foregroundStyle(on ? Color.yellow : Color.secondary).frame(width: 26)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(L("Low Power Mode")).font(.callout.weight(.semibold))
-                        Text(on ? L("On whenever the Mac runs on battery") : L("Uses less energy, may slow the Mac a little"))
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Toggle(L("Low Power Mode"), isOn: Binding(get: { m.lowPowerShown }, set: { m.setLowPower($0) }))
-                        .labelsHidden().toggleStyle(AppSwitchStyle()).controlSize(.small)
-                }
-                .padding(10)
-                .card(on ? .yellow : .primary, on ? 0.14 : 0.05)
-                .disabled(!m.daemonAlive)
-            }
-
-            if !m.daemonAlive {
-                Label(L("Background service is not responding. Protection may be off."), systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption).foregroundStyle(.red)
-            }
-            if let e = m.error {
-                Label(e, systemImage: "xmark.octagon.fill").font(.caption).foregroundStyle(.red)
-            }
-
-            // Surfing range
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text(L("Surfing range")).font(.callout.weight(.semibold))
-                    Spacer()
-                    Text("\(pct(m.settings.lower)) – \(pct(m.settings.upper))")
-                        .font(.callout).monospacedDigit().foregroundStyle(.secondary)
-                }
-                RangeSlider(color: accent)
-                if let mins = m.minutesToCharge(to: m.settings.upper) {
-                    Text(L("From %@ to %@: ≈ %@", pct(m.percent), pct(m.settings.upper), duration(mins)))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            .disabled(m.settings.disabled)
-
-            Divider()
-
-            // Heat protection
-            VStack(alignment: .leading, spacing: 8) {
-                Toggle(isOn: Binding(get: { m.settings.heatEnabled }, set: { m.settings.heatEnabled = $0; m.save() })) {
-                    Text(L("Heat protection")).font(.callout.weight(.semibold))
-                }
-                .toggleStyle(AppSwitchStyle()).controlSize(.small)
-                if m.settings.heatEnabled {
-                    HStack(spacing: 4) {
-                        Text(L("Pauses at %@, resumes at %@", temp(m.settings.heatStop), temp(m.settings.heatResume)))
-                            .foregroundStyle(.secondary).monospacedDigit()
-                        Button(L("Change"), action: openSettings).buttonStyle(.link)
-                    }
-                    .font(.caption)
-                }
-            }
-            .disabled(m.settings.disabled)
-
-            Divider()
-
-            StatsRow(open: openStats)
-
-            Divider()
-
-            // Actions
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    Button {
-                        m.settings.fullCharge.toggle(); m.save()
-                    } label: {
-                        Label(m.settings.fullCharge ? L("Stop top-up") : L("Top up to 100%"), systemImage: "battery.100percent.bolt")
-                            .lineLimit(1).minimumScaleFactor(0.85)
-                            .frame(maxWidth: .infinity)
-                    }
-                    .disabled(m.settings.disabled)
-                    Button {
-                        m.settings.disabled.toggle(); m.save()
-                    } label: {
-                        Label(m.settings.disabled ? L("Enable") : L("Disable"),
-                              systemImage: m.settings.disabled ? "play.circle" : "pause.circle")
-                            .lineLimit(1).minimumScaleFactor(0.85)
-                            .frame(maxWidth: .infinity)
-                    }
-                }
-                .controlSize(.regular)
-                if m.percent < 100, let mins = m.minutesToCharge(to: 100) {
-                    Text(L("Top-up from %@ to 100%%: ≈ %@", pct(m.percent), duration(mins)))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                FullByRow().padding(.top, 6)
-            }
-
-            PanelFooter(openSettings: openSettings) { EmptyView() }
+            // No time estimate here: the header shows one, and only while the Mac is really charging.
+            RangeSlider(color: Mode.color(m.mode), editable: editable)
         }
+        .disabled(m.settings.disabled)
     }
 }
 
-/// A one-line summary on the Battery tab that opens the Stats page.
-struct StatsRow: View {
-    @EnvironmentObject var m: Model
-    var open: () -> Void
+/// One line of status with a small icon.
+struct InfoLine: View {
+    let icon: String, text: String
+    var tint: Color = .secondary
     var body: some View {
-        let week = StatsSummary(m.stats, days: 7)
-        Button(action: open) {
-            HStack(spacing: 8) {
-                Image(systemName: "chart.bar.xaxis").foregroundStyle(Color.sea).frame(width: 18)
-                if let share = week.inRangeShare {
-                    Text(L("This week: %@ of plugged-in time in range", pct(share)))
-                } else {
-                    Text(L("Stats: collecting data"))
-                }
-                Spacer(minLength: 4)
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-            }
-            .font(.caption).foregroundStyle(.primary)
-            .contentShape(Rectangle())
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: icon).foregroundStyle(tint).frame(width: 18)
+            Text(text).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
         }
-        .buttonStyle(.plain)
-        .accessibilityHint(L("Opens the Stats page"))
+        .font(.caption)
     }
 }
 
@@ -1647,7 +1703,7 @@ struct StatsBar: Identifiable {
 /// time, and a card to share.
 struct StatsPage: View {
     @EnvironmentObject var m: Model
-    var back: () -> Void
+    var back: (() -> Void)? = nil
     @State private var period = 7
     @State private var copied = false
 
@@ -1664,13 +1720,15 @@ struct StatsPage: View {
     var body: some View {
         let s = summary
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Button(action: back) { Label(L("Back"), systemImage: "chevron.left") }
-                    .buttonStyle(.borderless).keyboardShortcut(.cancelAction)
-                Spacer()
-                Text(L("Stats")).font(.headline)
-                Spacer()
-                Color.clear.frame(width: 50, height: 1)
+            if let back {
+                HStack {
+                    Button(action: back) { Label(L("Back"), systemImage: "chevron.left") }
+                        .buttonStyle(.borderless).keyboardShortcut(.cancelAction)
+                    Spacer()
+                    Text(L("Stats")).font(.headline)
+                    Spacer()
+                    Color.clear.frame(width: 50, height: 1)
+                }
             }
             Picker(L("Period"), selection: $period) {
                 Text(L("Week")).tag(7)
@@ -1873,6 +1931,17 @@ struct ShareCard: View {
 
 /// "Full by" on the Battery tab: a time of day and a switch. The top-up starts on its own,
 /// as late as possible, so the battery spends the least time at 100%.
+/// The pending "Full by" top-up in words, and whether it needs attention.
+@MainActor func fullByCaption(_ m: Model) -> (String, Bool)? {
+    guard let t = m.fullByTarget else { return nil }
+    if !m.daemonSchedules { return (L("ChargeSurf needs a quick update to use this."), true) }
+    let clock = t.formatted(date: .omitted, time: .shortened)
+    if m.settings.fullCharge { return (L("Charging to 100%% for %@", clock), false) }
+    let day = Calendar.current.isDateInToday(t) ? L("Once, today at %@", clock) : L("Once, tomorrow at %@", clock)
+    let start = (m.fullByStart ?? t).formatted(date: .omitted, time: .shortened)
+    return (L("%@ · starts charging around %@", day, start), false)
+}
+
 struct FullByRow: View {
     @EnvironmentObject var m: Model
 
@@ -1884,15 +1953,7 @@ struct FullByRow: View {
                 })
     }
 
-    var caption: (String, Bool)? {
-        guard let t = m.fullByTarget else { return nil }
-        if !m.daemonSchedules { return (L("Needs the updated background service: run sudo ./install.sh again."), true) }
-        let clock = t.formatted(date: .omitted, time: .shortened)
-        if m.settings.fullCharge { return (L("Charging to 100%% for %@", clock), false) }
-        let day = Calendar.current.isDateInToday(t) ? L("Today, %@", clock) : L("Tomorrow, %@", clock)
-        let start = (m.fullByStart ?? t).formatted(date: .omitted, time: .shortened)
-        return (L("%@ · starts charging around %@", day, start), false)
-    }
+    var caption: (String, Bool)? { fullByCaption(m) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -1906,10 +1967,10 @@ struct FullByRow: View {
                     .labelsHidden().toggleStyle(AppSwitchStyle()).controlSize(.small)
             }
             if let (text, warn) = caption {
-                Text(text).font(.caption).foregroundStyle(warn ? Color.orange : Color.secondary)
+                Text(text).font(.caption).foregroundStyle(warn ? Color.primary : Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text(L("Tops up as late as possible, so the battery is full on time but sits at 100% only briefly."))
+                Text(L("One time only: tops up as late as possible, so the battery is full on time but sits at 100% only briefly. Then it turns itself off."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -1980,10 +2041,58 @@ struct LinkRow: View {
     }
 }
 
-struct SettingsPage: View {
+/// A row that copies a chargesurf:// link to the clipboard.
+struct CopyLinkRow: View {
+    let title: String, link: String
+    @State private var copied = false
+    var body: some View {
+        Button {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(link, forType: .string)
+            copied = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
+        } label: {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).lineLimit(1)
+                    Text(link).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                    .foregroundStyle(copied ? Color.green : Color.secondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(L("Copy link"))
+    }
+}
+
+/// Shows the Dock icon while a ChargeSurf window is open, and hides it again when the last one closes.
+@MainActor func updateDockIcon(appearing: Bool) {
+    if appearing { NSApp.setActivationPolicy(.regular); NSApp.activate(ignoringOtherApps: true); return }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+        let open = NSApp.windows.contains { $0.isVisible && $0.styleMask.contains(.titled) && $0.level == .normal }
+        if !open { NSApp.setActivationPolicy(.accessory) }
+    }
+}
+
+/// Settings (⌘,): General for everyday choices, Advanced for the rest.
+struct SettingsView: View {
+    var body: some View {
+        TabView {
+            GeneralSettings().tabItem { Label(L("General"), systemImage: "gearshape") }
+            AdvancedSettings().tabItem { Label(L("Advanced"), systemImage: "gearshape.2") }
+        }
+        .frame(width: 520, height: 600)
+        .onAppear { updateDockIcon(appearing: true) }
+        .onDisappear { updateDockIcon(appearing: false) }
+    }
+}
+
+struct GeneralSettings: View {
     @EnvironmentObject var m: Model
     @Environment(\.openWindow) private var openWindow
-    var back: () -> Void
     @AppStorage(Pref.icon) private var showIcon = true
     @AppStorage(Pref.percent) private var showPercent = true
     @AppStorage(Pref.timeOnBattery) private var showTimeOnBattery = true
@@ -1992,99 +2101,206 @@ struct SettingsPage: View {
     @AppStorage(Pref.style) private var menuStyle = "icon"
     @AppStorage(Pref.tempUnit) private var tempUnit = ""
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Button(action: back) { Label(L("Back"), systemImage: "chevron.left") }
-                    .buttonStyle(.borderless)
-                    .keyboardShortcut(.cancelAction)
-                Spacer()
-                Text(L("Settings")).font(.headline)
-                Spacer()
-                Color.clear.frame(width: 50, height: 1)
+    /// One choice for what the menu bar shows, stored in the older separate preferences.
+    var shown: Binding<String> {
+        Binding(get: {
+            if menuStyle == "text" { return "text" }
+            return showIcon && showPercent ? "iconPercent" : showIcon ? "icon" : "percent"
+        }, set: { v in
+            switch v {
+            case "text": menuStyle = "text"; showPercent = true
+            case "icon": menuStyle = "icon"; showIcon = true; showPercent = false
+            case "percent": menuStyle = "icon"; showIcon = false; showPercent = true
+            default: menuStyle = "icon"; showIcon = true; showPercent = true
             }
+        })
+    }
 
-            SettingsGroup(title: L("Menu bar")) {
-                HStack {
-                    Text(L("Style"))
-                    Spacer()
-                    Picker(L("Style"), selection: $menuStyle) {
-                        Text(L("Icon")).tag("icon")
-                        Text(L("Text")).tag("text")
-                    }
-                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+    var body: some View {
+        Form {
+            Section(L("Menu bar")) {
+                Picker(L("Show"), selection: shown) {
+                    Text(L("Icon")).tag("icon")
+                    Text(L("Icon and percentage")).tag("iconPercent")
+                    Text(L("Percentage")).tag("percent")
+                    Text(L("Status word and percentage")).tag("text")
                 }
-                if menuStyle != "text" { SwitchRow(title: L("Mode icon"), isOn: $showIcon) }
-                SwitchRow(title: L("Battery percentage"), isOn: $showPercent)
-                SwitchRow(title: L("Time left on battery"), isOn: $showTimeOnBattery)
-                SwitchRow(title: L("Time to target while charging"), isOn: $showTimeCharging)
-                HStack(spacing: 6) {
-                    Text(L("Preview:")).foregroundStyle(.secondary)
-                    Spacer()
+                Toggle(L("Show the time left"), isOn: Binding(get: { showTimeOnBattery || showTimeCharging },
+                                                              set: { showTimeOnBattery = $0; showTimeCharging = $0 }))
+                    .toggleStyle(FormSwitch())
+                LabeledContent(L("Preview")) {
                     MenuBarLabel(previewOnBattery: true)
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .card(.primary, 0.08, radius: 6)
                 }
             }
-
-            SettingsGroup(title: L("Charge control"), footer: L("The Charge Limit that ChargeSurf has set in macOS right now.")) {
-                HStack {
-                    Text(L("Temperature unit"))
-                    Spacer()
-                    Picker(L("Temperature unit"), selection: $tempUnit) {
-                        Text(L("Automatic")).tag("")
-                        Text("°C").tag("c")
-                        Text("°F").tag("f")
-                    }
-                    .pickerStyle(.menu).labelsHidden().fixedSize()
+            Section(L("Temperature")) {
+                Picker(L("Temperature unit"), selection: $tempUnit) {
+                    Text(L("Automatic")).tag("")
+                    Text("°C").tag("c")
+                    Text("°F").tag("f")
                 }
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text(L("Heat protection"))
-                        Spacer()
-                        Text(temp(m.settings.heatStop)).monospacedDigit().foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle(L("Notify me when a device is fully charged"), isOn: $notifyFull)
+                    .toggleStyle(FormSwitch())
+                    .onChange(of: notifyFull) { _, on in if on { Notifier.shared.setUp() } }
+            } footer: {
+                Text(L("For iPhone, iPad and AirPods charging from this Mac."))
+            }
+            Section(L("Help")) {
+                Button(L("Setup guide")) { openWindow(id: "onboarding"); NSApp.activate(ignoringOtherApps: true) }
+                Link(L("Project page and bug reports"), destination: URL(string: "https://github.com/mirakoz/ChargeSurf")!)
+            }
+            Section {
+                LabeledContent(L("Protection keeps running when the app is closed.")) {
+                    Button(L("Quit ChargeSurf")) { NSApp.terminate(nil) }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// The background service in one line, and the button that sets it up, repairs or updates it.
+struct ServiceFix: View {
+    @EnvironmentObject var m: Model
+    var compact = false
+    var body: some View {
+        if let issue = m.serviceIssue {
+            VStack(alignment: .leading, spacing: 6) {
+                if !compact {
+                    Text(issue.text).font(.callout).fixedSize(horizontal: false, vertical: true)
+                }
+                HStack(spacing: 8) {
+                    Button(issue.button) { m.fixService() }
+                        .buttonStyle(.borderedProminent).disabled(m.helperBusy)
+                    if issue.loginItems {
+                        Button(L("Open Login Items")) {
+                            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension")!)
+                        }
+                    }
+                    if m.helperBusy { ProgressView().controlSize(.small) }
+                }
+                if let e = m.helperMessage {
+                    Text(e).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+}
+
+struct AdvancedSettings: View {
+    @EnvironmentObject var m: Model
+    @AppStorage(Pref.hardwarePercent) private var hardware = false
+    @AppStorage(Pref.tempUnit) private var tempUnit = ""
+    @State private var confirmUninstall = false
+
+    var serviceState: String {
+        if m.daemonAlive { return m.needsUpdate ? L("Needs an update") : L("Running") }
+        return Helper.installed ? L("Not responding") : L("Not installed")
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    LabeledContent(L("Pause charging at")) {
+                        Text(temp(m.settings.heatStop)).monospacedDigit()
                     }
                     Slider(value: Binding(get: { Double(m.settings.heatStop) }, set: { m.settings.heatStop = Int($0.rounded()) }),
                            in: 28...45) { editing in
                         m.editing = editing
                         if !editing { m.save() }
                     }
-                    .controlSize(.small)
-                    .accessibilityLabel(L("Stop charging at"))
+                    .labelsHidden()
+                    .accessibilityLabel(L("Pause charging at"))
                     .accessibilityValue(temp(m.settings.heatStop))
-                    Text(L("Pauses at %@, resumes at %@", temp(m.settings.heatStop), temp(m.settings.heatResume)))
-                        .font(.caption).foregroundStyle(.secondary)
                 }
-                HStack {
-                    Text(L("macOS limit"))
-                    Spacer()
-                    Text(m.macosLimit > 0 ? pct(m.macosLimit) : "–").monospacedDigit().foregroundStyle(.secondary)
-                }
+                .disabled(!m.settings.heatEnabled || m.settings.disabled)
+            } header: {
+                Text(L("Heat protection"))
+            } footer: {
+                Text(m.settings.heatEnabled
+                     ? L("Pauses at %@ and resumes at %@. The default, 35 °C, suits most people.", temp(m.settings.heatStop), temp(m.settings.heatResume))
+                     : L("Heat protection is off. Turn it on in the ChargeSurf window."))
             }
 
-            SettingsGroup(title: L("Notifications"), footer: L("For iPhone, iPad and AirPods charging from this Mac.")) {
-                SwitchRow(title: L("When a device is fully charged"), isOn: $notifyFull)
-                    .onChange(of: notifyFull) { _, on in if on { Notifier.shared.setUp() } }
+            Section {
+                Toggle(L("Don't charge while the Mac is asleep"),
+                       isOn: Binding(get: { m.settings.sleepStop }, set: { m.settings.sleepStop = $0; m.save() }))
+                    .toggleStyle(FormSwitch())
+                    .disabled(m.needsUpdate || m.settings.disabled)
+            } footer: {
+                Text(m.needsUpdate ? L("ChargeSurf needs a quick update to use this.")
+                     : L("When the Mac goes to sleep on adapter power, charging pauses where it is and the charge range comes back when it wakes. macOS can take a few minutes to apply it."))
             }
 
-            SettingsGroup(title: L("Help")) {
-                LinkRow(title: L("Setup guide"), icon: "list.bullet.clipboard") {
-                    openWindow(id: "onboarding"); NSApp.activate(ignoringOtherApps: true)
+            Section {
+                Picker(L("Turn on Low Power Mode automatically"),
+                       selection: Binding(get: { m.settings.lowPowerBelow }, set: { m.settings.lowPowerBelow = $0; m.save() })) {
+                    Text(L("Never")).tag(0)
+                    ForEach([50, 30, 20, 10], id: \.self) { Text(L("At %@ or below", pct($0))).tag($0) }
                 }
-                LinkRow(title: L("Open log"), icon: "doc.text") {
-                    NSWorkspace.shared.open(URL(fileURLWithPath: logPath))
-                }
-                LinkRow(title: L("Project page and bug reports"), icon: "link", external: true) {
-                    NSWorkspace.shared.open(URL(string: "https://github.com/mirakoz/ChargeSurf")!)
-                }
+                .disabled(m.needsUpdate)
+            } footer: {
+                Text(m.needsUpdate ? L("ChargeSurf needs a quick update to use this.")
+                     : L("On battery power, at that level. It turns off again when you plug in."))
             }
 
-            HStack {
-                Text(L("Protection keeps running when the app is closed."))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
-                Button(L("Quit ChargeSurf")) { NSApp.terminate(nil) }.controlSize(.small)
+            Section {
+                Toggle(L("Show the battery's own level"), isOn: $hardware).toggleStyle(FormSwitch())
+            } footer: {
+                Text(L("The battery's own level is the charge it reports itself. macOS rounds and smooths it, so the two can differ by a few percent."))
             }
+
+            Section {
+                CopyLinkRow(title: L("Charge to 100%"), link: "chargesurf://topup/on")
+                CopyLinkRow(title: L("Back to the charge range"), link: "chargesurf://topup/off")
+                CopyLinkRow(title: L("Set the range to 60-80%"), link: "chargesurf://limit?lower=60&upper=80")
+                CopyLinkRow(title: L("Pause ChargeSurf"), link: "chargesurf://protection/off")
+                Button(L("Open Shortcuts")) {
+                    if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.shortcuts") {
+                        NSWorkspace.shared.openApplication(at: url, configuration: .init())
+                    }
+                }
+            } header: {
+                Text(L("Shortcuts"))
+            } footer: {
+                Text(L("In the Shortcuts app, add Open URLs with one of these links. Click a row to copy its link."))
+            }
+
+            Section(L("Diagnostics")) {
+                LabeledContent(L("Background service"), value: serviceState)
+                if m.serviceIssue == nil {
+                    HStack(spacing: 8) {
+                        Button(L("Reinstall Background Service…")) { m.fixService() }
+                            .disabled(m.helperBusy || !Helper.bundled)
+                        if m.helperBusy { ProgressView().controlSize(.small) }
+                    }
+                    if let e = m.helperMessage {
+                        Text(e).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                } else {
+                    ServiceFix(compact: true)
+                }
+                LabeledContent(L("Charge limit in macOS"), value: m.macosLimit > 0 ? pct(m.macosLimit) : "–")
+                Button(L("Open log")) { NSWorkspace.shared.open(URL(fileURLWithPath: logPath)) }
+            }
+
+            Section {
+                Button(L("Uninstall ChargeSurf…"), role: .destructive) { confirmUninstall = true }
+                    .disabled(m.helperBusy || !Helper.bundled)
+            } footer: {
+                Text(L("Removes the background service and the app. Your Mac goes back to charging normally."))
+            }
+        }
+        .formStyle(.grouped)
+        .confirmationDialog(L("Uninstall ChargeSurf?"), isPresented: $confirmUninstall) {
+            Button(L("Uninstall"), role: .destructive) { m.uninstallEverything() }
+            Button(L("Cancel"), role: .cancel) {}
+        } message: {
+            Text(L("Your Mac will go back to charging normally. Your stats will be deleted. You'll be asked for your password."))
         }
     }
 }
@@ -2129,8 +2345,10 @@ struct UsageChart: View {
 
     var body: some View {
         Chart(bars) { b in
-            BarMark(xStart: .value("Start", b.start), xEnd: .value("End", b.end), y: .value("W", b.watts))
-                .foregroundStyle(Color.accentColor.gradient)
+            // A bar rising from zero for each time slot (BarMark with xStart/xEnd drew floating dashes).
+            RectangleMark(xStart: .value("Start", b.start), xEnd: .value("End", b.end),
+                          yStart: .value("W", 0.0), yEnd: .value("W", b.watts))
+                .foregroundStyle(Color.sea.gradient)
                 .clipShape(RoundedRectangle(cornerRadius: 1.5))
         }
         .chartXScale(domain: start...end)
@@ -2393,12 +2611,15 @@ struct DevicesPage: View {
     var body: some View {
         let total = m.devices.compactMap { $0.power?.mw }.reduce(0, +)
         let charging = m.devices.filter { $0.kind != .accessory && ($0.power?.mw ?? 0) >= 250 }.count
+        let accessories = m.devices.filter { $0.kind == .accessory }.count
+        let to = charging == 1 ? L("to 1 device over USB-C") : L("to %d devices over USB-C", charging)
+        let extra = accessories == 0 ? nil : accessories == 1 ? L("1 accessory") : L("%d accessories", accessories)
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center) {
                 BigNumber(text: fmt(Double(total) / 1000, "W"))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L("Mac is giving out")).font(.callout.weight(.medium))
-                    Text(charging == 1 ? L("to 1 device over USB-C") : L("to %d devices over USB-C", charging))
+                    Text([to, extra].compactMap { $0 }.joined(separator: " · "))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -2419,75 +2640,391 @@ struct DevicesPage: View {
 struct PanelFooter<Leading: View>: View {
     var openSettings: () -> Void
     @ViewBuilder var leading: Leading
+    @Environment(\.inWindow) private var inWindow
     var body: some View {
-        HStack(spacing: 10) {
+        if !inWindow { HStack(spacing: 10) {
             leading
             Spacer()
             Button(action: openSettings) { Image(systemName: "gearshape") }
                 .buttonStyle(.borderless)
                 .help(L("Settings") + " (⌘,)").accessibilityLabel(L("Settings"))
-        }
+        } }
     }
 }
 
 /// Panel-wide shortcuts. The panel has no menu bar of its own, so these work while it is open.
 struct PanelShortcuts: View {
     let openSettings: () -> Void
-    let select: (String) -> Void
-    let openStats: () -> Void
+    let openWindow: () -> Void
     var body: some View {
         ZStack {
             Button("", action: openSettings).keyboardShortcut(",", modifiers: .command)
+            Button("", action: openWindow).keyboardShortcut("o", modifiers: .command)
             Button("") { NSApp.terminate(nil) }.keyboardShortcut("q", modifiers: .command)
-            Button("") { select("battery") }.keyboardShortcut("1", modifiers: .command)
-            Button("") { select("power") }.keyboardShortcut("2", modifiers: .command)
-            Button("") { select("devices") }.keyboardShortcut("3", modifiers: .command)
-            Button("", action: openStats).keyboardShortcut("4", modifiers: .command)
         }
         .buttonStyle(.plain).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
     }
 }
 
-struct Panel: View {
+/// The top of the panel: the percentage and what is happening, in one headline and a line or two.
+struct PanelStatus: View {
     @EnvironmentObject var m: Model
-    @State var showSettings = false
-    @State var showStats = false
-    @State var tab = UserDefaults.standard.string(forKey: Pref.tab) ?? "battery"
+    @AppStorage(Pref.tempUnit) private var tempUnit = ""          // redraw when the unit changes
+    @AppStorage(Pref.hardwarePercent) private var hardware = false
 
     var body: some View {
-        Group {
-            if showSettings {
-                SettingsPage(back: { showSettings = false })
-            } else if showStats {
-                StatsPage(back: { showStats = false })
-            } else {
-                VStack(spacing: 14) {
-                    Picker(L("View"), selection: $tab) {
-                        Text(L("Battery")).tag("battery")
-                        Text(L("Power")).tag("power")
-                        Text(L("Devices")).tag("devices")
+        HStack(alignment: .center, spacing: 12) {
+            BigNumber(text: pct(m.shownPercent))
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Group {
+                        if m.headIcon == "sailboat.fill" { BobbingBoat() } else { Image(systemName: m.headIcon) }
                     }
-                    .pickerStyle(.segmented).labelsHidden()
-                    .onChange(of: tab) { _, t in UserDefaults.standard.set(t, forKey: Pref.tab) }
-                    if tab == "power" {
-                        PowerPage(openSettings: { showSettings = true })
-                    } else if tab == "devices" {
-                        DevicesPage(openSettings: { showSettings = true })
-                    } else {
-                        MainPage(openSettings: { showSettings = true }, openStats: { showStats = true })
+                    .foregroundStyle(m.headColor)
+                    .onTapGesture { m.celebrate() }
+                    Text(m.headline).font(.callout.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(m.sublines, id: \.self) { line in
+                    Text(line).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                if hardware, let raw = m.rawPercent, raw != m.percent {
+                    Text(L("macOS shows %@", pct(m.percent))).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+        .help(m.power == .draining ? L("macOS does this briefly after a limit change.") : "")
+    }
+}
+
+/// The charge range as a read-only bar; "Change…" opens the window.
+struct PanelRange: View {
+    @EnvironmentObject var m: Model
+    var change: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(L("Keeps %@–%@", pct(m.settings.lower), pct(m.settings.upper)))
+                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                Spacer()
+                Button(L("Change…"), action: change).buttonStyle(.link).font(.caption)
+            }
+            RangeSlider(color: m.power == .battery || m.settings.disabled ? Color.secondary : Mode.color(m.mode), editable: false)
+        }
+        .opacity(m.settings.disabled ? 0.5 : 1)
+    }
+}
+
+/// The one main action: charge to 100% now or by a time. While a top-up runs it stops it;
+/// while ChargeSurf is paused it resumes it.
+struct PanelAction: View {
+    @EnvironmentObject var m: Model
+    var byTime: () -> Void
+
+    var nowLabel: String {
+        if m.power != .battery, m.percent < 100, let mins = m.minutesToCharge(to: 100) { return L("Now (about %@)", duration(mins)) }
+        return L("Now")
+    }
+
+    func chargeNow() { m.settings.fullCharge = true; m.save() }
+
+    var body: some View {
+        if m.daemonAlive {
+            if m.settings.disabled {
+                Button { m.settings.disabled = false; m.save() } label: {
+                    Label(L("Resume ChargeSurf"), systemImage: "play.circle").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent).controlSize(.large)
+            } else if m.settings.fullCharge {
+                Button { m.settings.fullCharge = false; m.save() } label: {
+                    Label(L("Stop charging to 100%"), systemImage: "stop.circle").frame(maxWidth: .infinity)
+                }
+                .controlSize(.large)
+            } else {
+                HStack(spacing: 6) {
+                    Button(action: chargeNow) {
+                        Label(L("Charge to 100%"), systemImage: "battery.100percent.bolt").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .help(L("Click to charge to 100% now; open the menu to be full by a time."))
+                    Menu {
+                        Button(nowLabel, action: chargeNow)
+                        Button(L("Be Full By…"), action: byTime)
+                    } label: {
+                        Image(systemName: "clock")
+                    }
+                    .menuStyle(.button).menuIndicator(.hidden).fixedSize()
+                    .help(L("Be Full By…")).accessibilityLabel(L("Be Full By…"))
+                }
+                .controlSize(.large)
+            }
+        }
+    }
+}
+
+/// Lines that appear only when they matter: warnings, a pending Full by, Low Power Mode,
+/// heat, and a device charging from the Mac.
+struct PanelContext: View {
+    @EnvironmentObject var m: Model
+    @AppStorage(Pref.tempUnit) private var tempUnit = ""
+    var open: (String) -> Void
+
+    var device: ChargedDevice? {
+        m.devices.first { $0.kind != .accessory && ($0.percent != nil || ($0.power?.mw ?? 0) >= 250) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let e = m.error {
+                InfoLine(icon: "xmark.octagon.fill", text: e, tint: .red)
+            }
+            if m.daemonAlive && !m.settings.disabled {
+                if !m.settings.heatEnabled {
+                    InfoLine(icon: "thermometer.medium", text: L("Heat protection is off"), tint: .orange)
+                } else if m.mode != "heat_protection", let t = m.temperature, t >= Double(m.settings.heatStop) - 2 {
+                    InfoLine(icon: "thermometer.high", text: L("Battery is warm: %@", temp(t)), tint: .orange)
+                }
+                if let (text, warn) = fullByCaption(m) {
+                    HStack(alignment: .firstTextBaseline) {
+                        InfoLine(icon: "alarm", text: L("Full by") + ": " + text, tint: warn ? .orange : Color.sea)
+                        Button(L("Cancel")) { m.setFullBy(false) }.buttonStyle(.link).font(.caption)
                     }
                 }
+            }
+            if m.lowPowerMode {
+                InfoLine(icon: "battery.25percent", text: L("Low Power Mode is on"), tint: .yellow)
+            }
+            if let cond = m.health?.condition, !["Good", "Normal"].contains(cond) {
+                InfoLine(icon: "exclamationmark.triangle.fill", text: L("Service recommended"), tint: .orange)
+            }
+            if let d = device {
+                Button { open("devices") } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "cable.connector").foregroundStyle(Color.sea).frame(width: 18)
+                        Text([d.name, d.percent.map { pct($0) }, d.minutesToFull.map { L("≈ %@ to full", duration($0)) }]
+                                .compactMap { $0 }.joined(separator: " · "))
+                            .foregroundStyle(.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                    }
+                    .font(.caption).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+/// One line that sums up power use and the USB-C devices, and opens them in the window.
+struct PanelSummaryRow: View {
+    @EnvironmentObject var m: Model
+    var open: () -> Void
+    var body: some View {
+        let watts = m.powerNow.map { fmt(Double($0.loadMW) / 1000, "W") }
+        let n = m.devices.filter { $0.kind != .accessory }.count
+        let devices = n == 0 ? nil : n == 1 ? L("1 device") : L("%d devices", n)
+        Button(action: open) {
+            HStack(spacing: 8) {
+                Image(systemName: "bolt").foregroundStyle(Color.sea).frame(width: 18)
+                Text(L("Power and devices")).foregroundStyle(.primary)
+                Spacer(minLength: 4)
+                Text([watts, devices].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary).monospacedDigit()
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .font(.caption).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(L("Opens ChargeSurf"))
+    }
+}
+
+/// The menu bar panel: one page for a quick look and one main action. Everything else is in the window.
+struct Panel: View {
+    @EnvironmentObject var m: Model
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
+
+    /// Opens the main window at a page, or Settings. The panel closes by itself when a window comes forward.
+    func open(_ section: String) {
+        if section == "settings" {
+            openSettings()
+        } else {
+            m.section = WindowSection.normalized(section)
+            openWindow(id: "main")
+        }
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            PanelStatus()
+            ServiceFix(compact: true)
+            PanelRange(change: { open("battery") })
+            PanelAction(byTime: { open("battery") })
+            PanelContext(open: open)
+            Divider()
+            PanelSummaryRow(open: { open("power") })
+            PanelFooter(openSettings: { open("settings") }) {
+                Button { open("battery") } label: { Label(L("Open ChargeSurf…"), systemImage: "macwindow") }
+                    .buttonStyle(.borderless)
             }
         }
         .padding(16)
         .frame(width: 300)
         .background {
-            PanelShortcuts(openSettings: { showSettings = true; showStats = false },
-                           select: { tab = $0; showSettings = false; showStats = false },
-                           openStats: { showStats = true; showSettings = false })
+            PanelShortcuts(openSettings: { open("settings") }, openWindow: { open("battery") })
         }
         .overlay(alignment: .bottom) {
             if let c = m.celebration { SailAcross(start: c) }
+        }
+    }
+}
+
+// MARK: - Main window
+
+struct WindowSection: Identifiable {
+    let id: String, title: String, icon: String
+    static var all: [WindowSection] { [
+        .init(id: "battery", title: L("Battery"), icon: "battery.75percent"),
+        .init(id: "power", title: L("Power"), icon: "bolt"),
+        .init(id: "devices", title: L("Devices"), icon: "cable.connector"),
+        .init(id: "history", title: L("History"), icon: "chart.bar.xaxis"),
+    ] }
+    /// Page names from older versions and from links, mapped to today's four pages.
+    static func normalized(_ id: String) -> String {
+        switch id {
+        case "overview", "charge": return "battery"
+        case "energy": return "power"
+        case "stats": return "history"
+        default: return all.contains { $0.id == id } ? id : "battery"
+        }
+    }
+    static func named(_ id: String) -> WindowSection { all.first { $0.id == normalized(id) } ?? all[0] }
+}
+
+/// The main window: four pages. Settings are in their own window (⌘,).
+struct MainWindow: View {
+    @EnvironmentObject var m: Model
+
+    var body: some View {
+        NavigationSplitView {
+            List(WindowSection.all, selection: Binding(get: { Optional(WindowSection.normalized(m.section)) },
+                                                       set: { if let s = $0 { m.section = s } })) { s in
+                Label(s.title, systemImage: symbol(s.icon, "circle")).tag(s.id)
+            }
+            .navigationSplitViewColumnWidth(min: 160, ideal: 180, max: 220)
+        } detail: {
+            MainWindowDetail()
+        }
+        .frame(minWidth: 680, minHeight: 560)
+        .onAppear { updateDockIcon(appearing: true) }
+        .onDisappear { updateDockIcon(appearing: false) }
+    }
+}
+
+struct MainWindowDetail: View {
+    @EnvironmentObject var m: Model
+    var body: some View {
+        let section = WindowSection.normalized(m.section)
+        Group {
+            if section == "battery" {
+                BatteryPage()
+            } else {
+                ScrollView {
+                    Group {
+                        switch section {
+                        case "power": PowerPage(openSettings: {})
+                        case "devices": DevicesPage(openSettings: {})
+                        default: StatsPage()
+                        }
+                    }
+                    .frame(maxWidth: 520, alignment: .leading)
+                    .padding(.horizontal, 28).padding(.vertical, 22)
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .environment(\.inWindow, true)
+        .navigationTitle(WindowSection.named(section).title)
+        .overlay(alignment: .bottom) {
+            if let c = m.celebration { SailAcross(start: c) }
+        }
+    }
+}
+
+/// The Battery page: what is happening, the charge range, charging to 100%, heat protection, pause.
+struct BatteryPage: View {
+    @EnvironmentObject var m: Model
+    @AppStorage(Pref.tempUnit) private var tempUnit = ""
+    @State private var confirmPause = false
+
+    var body: some View {
+        Form {
+            Section {
+                PanelStatus()
+                ServiceFix()
+                let health = [m.health?.maxCapacity.map { L("Health %@", pct($0)) }, m.cycles.map { L("%d cycles", $0) }].compactMap { $0 }
+                if !health.isEmpty {
+                    LabeledContent(L("Battery health"), value: health.joined(separator: " · "))
+                }
+                if let cond = m.health?.condition, !["Good", "Normal"].contains(cond) {
+                    Label { Text(L("Service recommended")) } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    }
+                }
+            }
+
+            Section {
+                RangeSummary(editable: true)
+            } header: {
+                Text(L("Charge range"))
+            } footer: {
+                Text(L("Recommended: 60–80%. ChargeSurf charges to the upper limit, then holds the charge on adapter power until the battery drops below the lower limit. A new upper limit applies the next time the Mac charges; the battery is never drained to reach it."))
+            }
+
+            Section(L("Charge to 100%")) {
+                HStack {
+                    Button {
+                        m.settings.fullCharge.toggle(); m.save()
+                    } label: {
+                        Label(m.settings.fullCharge ? L("Stop charging to 100%") : L("Charge to 100% now"), systemImage: "battery.100percent.bolt")
+                    }
+                    .disabled(m.settings.disabled || !m.daemonAlive)
+                    Spacer()
+                    if !m.settings.fullCharge, m.power != .battery, m.percent < 100, let mins = m.minutesToCharge(to: 100) {
+                        Text(L("About %@", duration(mins))).foregroundStyle(.secondary)
+                    }
+                }
+                FullByRow()
+            }
+
+            Section {
+                Toggle(L("Pause charging when the battery is warm"),
+                       isOn: Binding(get: { m.settings.heatEnabled }, set: { m.settings.heatEnabled = $0; m.save() }))
+                    .toggleStyle(FormSwitch())
+                    .disabled(m.settings.disabled)
+            } footer: {
+                Text(L("Pauses at %@ and resumes at %@. You can change the temperature in Settings > Advanced.",
+                       temp(m.settings.heatStop), temp(m.settings.heatResume)))
+            }
+
+            Section {
+                if m.settings.disabled {
+                    Button(L("Resume ChargeSurf")) { m.settings.disabled = false; m.save() }
+                } else {
+                    Button(L("Pause ChargeSurf…")) { confirmPause = true }
+                }
+            } footer: {
+                Text(L("While ChargeSurf is paused, your Mac charges to 100% as usual."))
+            }
+        }
+        .formStyle(.grouped)
+        .confirmationDialog(L("Pause ChargeSurf?"), isPresented: $confirmPause) {
+            Button(L("Pause")) { m.settings.disabled = true; m.save() }
+            Button(L("Cancel"), role: .cancel) {}
+        } message: {
+            Text(L("Your Mac charges to 100% as usual until you resume ChargeSurf."))
         }
     }
 }
@@ -2498,13 +3035,14 @@ struct MenuBarLabel: View {
     var previewOnBattery = false
     @AppStorage(Pref.icon) private var showIcon = true
     @AppStorage(Pref.percent) private var showPercent = true
+    @AppStorage(Pref.hardwarePercent) private var hardware = false   // redraw when it changes
     @AppStorage(Pref.timeOnBattery) private var showTimeOnBattery = true
     @AppStorage(Pref.timeCharging) private var showTimeCharging = false
     @AppStorage(Pref.style) private var style = "icon"
 
     var text: String {
         var parts: [String] = []
-        if showPercent { parts.append(pct(m.percent)) }
+        if showPercent { parts.append(pct(m.shownPercent)) }
         if showTimeOnBattery {
             if let t = m.timeToEmpty { parts.append(compactDuration(t)) }
             else if previewOnBattery { parts.append("3:25") }
@@ -2518,7 +3056,7 @@ struct MenuBarLabel: View {
     var body: some View {
         Group {
             if style == "text" {
-                Image(nsImage: stackedLabel(top: previewOnBattery && m.power != .battery && showTimeOnBattery ? L("ON BATTERY") : m.menuWord, bottom: text.isEmpty ? pct(m.percent) : text,
+                Image(nsImage: stackedLabel(top: previewOnBattery && m.power != .battery && showTimeOnBattery ? L("ON BATTERY") : m.menuWord, bottom: text.isEmpty ? pct(m.shownPercent) : text,
                                             color: m.lowPowerMode ? .systemYellow : nil))
             } else {
                 HStack(spacing: 3) {
@@ -2531,7 +3069,7 @@ struct MenuBarLabel: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("ChargeSurf, \(m.modeName), \(pct(m.percent))")
+        .accessibilityLabel("ChargeSurf, \(m.modeName), \(pct(m.shownPercent))")
     }
 }
 
@@ -2567,10 +3105,61 @@ func coloredSymbol(_ name: String, _ color: NSColor) -> NSImage? {
     return img
 }
 
-// MARK: - Setup guide
+// MARK: - Background service setup, without Terminal
 
-/// What a setup step found on this Mac right now.
-enum GuideCheck: Equatable { case ok(String), warn(String), info(String) }
+/// Installs, repairs, updates or removes the background service with the scripts inside the app
+/// (Contents/Resources/helper). macOS asks for an administrator password first.
+enum Helper {
+    static let label = "io.github.mirakoz.chargesurf"
+    static var folder: URL? { Bundle.main.resourceURL?.appendingPathComponent("helper") }
+    static var bundled: Bool {
+        folder.map { FileManager.default.isExecutableFile(atPath: $0.appendingPathComponent("build/chargesurfd").path) } ?? false
+    }
+    static var installed: Bool { FileManager.default.fileExists(atPath: "/Library/LaunchDaemons/\(label).plist") }
+
+    enum Outcome { case done, cancelled, failed(String) }
+
+    static func quote(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+
+    /// Runs a shell command as root through osascript, which shows macOS's own password dialog.
+    static func runAsAdmin(_ command: String) async -> Outcome {
+        let escaped = command.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        return await withCheckedContinuation { cont in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let p = Process()
+                p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+                p.arguments = ["-e", "do shell script \"\(escaped)\" with administrator privileges"]
+                let err = Pipe(), out = Pipe()
+                p.standardError = err; p.standardOutput = out
+                do { try p.run() } catch { cont.resume(returning: .failed(error.localizedDescription)); return }
+                p.waitUntilExit()
+                let e = String(data: err.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+                if p.terminationStatus == 0 { cont.resume(returning: .done) }
+                else if e.contains("-128") { cont.resume(returning: .cancelled) }
+                else {
+                    // osascript adds "execution error: ... (n)"; keep the script's own last line.
+                    let line = e.components(separatedBy: "execution error: ").last ?? e
+                    cont.resume(returning: .failed(line.replacingOccurrences(of: #"\s*\(-?\d+\)\s*$"#, with: "", options: .regularExpression)
+                                                   .trimmingCharacters(in: .whitespacesAndNewlines)))
+                }
+            }
+        }
+    }
+
+    static func install() async -> Outcome {
+        guard let f = folder, bundled else { return .failed(L("This copy of ChargeSurf has no background service inside. Download it again from the project page.")) }
+        return await runAsAdmin(quote(f.appendingPathComponent("install.sh").path))
+    }
+
+    /// Removes the service (releasing the macOS limit), the app, its login item and the user's stats.
+    static func uninstall() async -> Outcome {
+        guard let f = folder, bundled else { return .failed(L("This copy of ChargeSurf has no background service inside. Download it again from the project page.")) }
+        let data = NSHomeDirectory() + "/Library/Application Support/ChargeSurf"
+        return await runAsAdmin("rm -rf \(quote(data)); SUDO_USER=\(quote(NSUserName())) \(quote(f.appendingPathComponent("uninstall.sh").path))")
+    }
+}
+
+// MARK: - Setup guide
 
 /// Other charge limiters that change the same macOS setting: running apps named AlDente,
 /// and the batt daemon.
@@ -2587,119 +3176,100 @@ func otherChargeLimiters() -> [String] {
     return found
 }
 
-struct GuideStep: View {
-    let number: Int, icon: String, title: String, text: String
-    var button: (String, String)? = nil   // (label, System Settings URL)
-    var check: GuideCheck? = nil
-
-    var ok: Bool { if case .ok = check { return true }; return false }
-    var warn: Bool { if case .warn = check { return true }; return false }
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            ZStack {
-                Circle().fill((ok ? Color.green : warn ? Color.orange : Color.accentColor).opacity(0.15)).frame(width: 30, height: 30)
-                Image(systemName: ok ? "checkmark" : warn ? "exclamationmark" : icon)
-                    .fontWeight(ok || warn ? .bold : .regular)
-                    .foregroundStyle(ok ? Color.green : warn ? Color.orange : Color.accentColor)
-            }
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("\(number). \(title)").font(.callout.weight(.semibold))
-                Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                switch check {
-                case .ok(let t):
-                    Label(t, systemImage: "checkmark.circle.fill").font(.callout.weight(.medium)).foregroundStyle(.green)
-                        .fixedSize(horizontal: false, vertical: true)
-                case .warn(let t):
-                    Label(t, systemImage: "exclamationmark.triangle.fill").font(.callout.weight(.medium)).foregroundStyle(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
-                case .info(let t):
-                    Label(t, systemImage: "info.circle").font(.callout).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                case nil: EmptyView()
-                }
-                if let (label, url) = button {
-                    Button(label) { NSWorkspace.shared.open(URL(string: url)!) }
-                        .controlSize(.small).padding(.top, 2)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-    }
-}
-
 struct OnboardingView: View {
     @EnvironmentObject var m: Model
     @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.openWindow) private var openWindow
     @AppStorage(Pref.onboardingDone) private var done = false
     @State private var others: [String] = []
 
-    var serviceCheck: GuideCheck {
-        m.daemonAlive ? .ok(L("The background service is running."))
-                      : .warn(L("The background service is not responding. Check the switches above, or run sudo ./install.sh again."))
+    /// The first check that fails, as one sentence and the button that fixes it. Checks run quietly.
+    var issue: (text: String, button: String, action: () -> Void)? {
+        if !m.daemonAlive && !Helper.installed {
+            return (L("ChargeSurf needs to finish setting up. You'll be asked for your password."), L("Finish Setup…"), m.fixService)
+        }
+        if !m.daemonAlive {
+            return (L("ChargeSurf needs to run in the background. Turn on ChargeSurf in Login Items."), L("Open Login Items"), {
+                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension")!)
+            })
+        }
+        if m.needsUpdate {
+            return (L("ChargeSurf needs a quick update to use all features. You'll be asked for your password."), L("Update…"), m.fixService)
+        }
+        if let other = others.first {
+            return (L("%@ is also limiting charging. Quit it so the two don't conflict.", other), L("Show %@", other), {
+                NSWorkspace.shared.runningApplications.first { ($0.localizedName ?? "").lowercased().contains(other.lowercased()) }?
+                    .activate()
+            })
+        }
+        let target = Int(m.status["target_limit"] ?? "") ?? -1
+        if target > 0, target < 100, !m.settings.disabled, m.macosLimit > 0, m.macosLimit != target {
+            return (L("macOS is using a different charge limit. Leave Battery > Charge Limit as it is while ChargeSurf runs."), L("Open Battery Settings"), {
+                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension")!)
+            })
+        }
+        return nil
     }
 
-    var limitCheck: GuideCheck? {
-        guard m.daemonAlive else { return nil }
-        let target = Int(m.status["target_limit"] ?? "") ?? -1, shown = m.macosLimit
-        if target >= 100 || m.settings.disabled { return .ok(L("macOS has no limit right now, as ChargeSurf asked.")) }
-        if shown == target { return .ok(L("macOS shows the limit ChargeSurf set: %@.", pct(target))) }
-        return .warn(L("macOS shows %@, ChargeSurf asked for %@. Right after a change this is normal for a few minutes; if it lasts, check Battery settings.",
-                       shown > 0 ? pct(shown) : L("no limit"), pct(target)))
-    }
-
-    var othersCheck: GuideCheck {
-        others.isEmpty ? .ok(L("No other charge limiter is running."))
-                       : .warn(L("Running now: %@. Quit it before using ChargeSurf.", others.joined(separator: ", ")))
-    }
-
-    var languageCheck: GuideCheck {
-        .info(L("ChargeSurf is in %@.", Locale(identifier: appLanguage).localizedString(forIdentifier: appLanguage)?.capitalized ?? appLanguage))
-    }
-
-    var worksCheck: GuideCheck {
-        m.daemonAlive ? .ok(L("Working: %@, macOS limit %@.", m.modeName, m.macosLimit > 0 ? pct(m.macosLimit) : L("none")))
-                      : .warn(L("Not working yet. Start with step 1."))
-    }
+    func finish() { done = true; dismissWindow(id: "onboarding") }
 
     var body: some View {
+        let issue = issue
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
                 Image(systemName: "sailboat.fill").font(.system(size: 30)).foregroundStyle(Color.sea)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L("Welcome to ChargeSurf")).font(.title2.weight(.semibold))
-                    Text(L("A few macOS settings to check once. It takes about a minute."))
-                        .font(.callout).foregroundStyle(.secondary)
-                }
+                Text(issue == nil ? L("ChargeSurf is protecting your battery") : L("Welcome to ChargeSurf"))
+                    .font(.title2.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
             }
-            GuideStep(number: 1, icon: "checkmark.shield", title: L("Allow it in the background"),
-                      text: L("After installing, macOS may show \"Background Items Added\". Keep ChargeSurf and chargesurfd switched on under Login Items & Extensions > Allow in the Background, or protection stops."),
-                      button: (L("Open Login Items"), "x-apple.systempreferences:com.apple.LoginItems-Settings.extension"),
-                      check: serviceCheck)
-            GuideStep(number: 2, icon: "battery.75percent", title: L("Leave macOS's Charge Limit alone"),
-                      text: L("ChargeSurf drives the Charge Limit in Battery settings itself. Changing it there fights ChargeSurf; use this app instead. If your Mac sometimes charges to 100% on its own, try turning off Optimized Battery Charging."),
-                      button: (L("Open Battery settings"), "x-apple.systempreferences:com.apple.Battery-Settings.extension"),
-                      check: limitCheck)
-            GuideStep(number: 3, icon: "xmark.app", title: L("Quit other charge limiters"),
-                      text: L("AlDente, batt and similar tools change the same limit. Quit them and remove them (including their helper) before using ChargeSurf."),
-                      check: othersCheck)
-            GuideStep(number: 4, icon: "globe", title: L("Language"),
-                      text: L("ChargeSurf follows your system language. You can pick a language for ChargeSurf alone under Language & Region > Applications."),
-                      button: (L("Open Language & Region"), "x-apple.systempreferences:com.apple.Localization-Settings.extension"),
-                      check: languageCheck)
-            GuideStep(number: 5, icon: "checkmark.circle", title: L("Check that it works"),
-                      text: L("Click the icon in the menu bar. The panel shows the current mode, for example Sailing. If it says the background service is not responding, run sudo ./install.sh again."),
-                      check: worksCheck)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L("Keeps %@–%@", pct(m.settings.lower), pct(m.settings.upper))).font(.caption).foregroundStyle(.secondary)
+                RangeSlider(color: .sea, editable: false)
+            }
+            Text(L("While your Mac is plugged in, ChargeSurf keeps the battery between %@ and %@. Batteries last longer when they don't sit at 100%%.",
+                   pct(m.settings.lower), pct(m.settings.upper)))
+                .fixedSize(horizontal: false, vertical: true)
+            Text(L("Need a full battery for a trip? Click the boat in the menu bar and choose Charge to 100%."))
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+
+            if let issue {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label { Text(issue.text).fixedSize(horizontal: false, vertical: true) } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    }
+                    HStack(spacing: 8) {
+                        Button(issue.button, action: issue.action).buttonStyle(.borderedProminent).disabled(m.helperBusy)
+                        if m.helperBusy { ProgressView().controlSize(.small) }
+                    }
+                    if let e = m.helperMessage {
+                        Text(e).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .card(.orange, 0.08)
+            } else {
+                Label { Text(L("Everything is set up.")) } icon: {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                }
+                .font(.callout.weight(.medium))
+            }
+
             HStack {
-                Text(L("You can open this guide again from Settings.")).font(.caption).foregroundStyle(.secondary)
+                Button(L("Change Range…")) {
+                    m.section = "battery"
+                    openWindow(id: "main")
+                    NSApp.activate(ignoringOtherApps: true)
+                }
                 Spacer()
-                Button(L("Done")) { done = true; dismissWindow(id: "onboarding") }
-                    .keyboardShortcut(.defaultAction)
+                if issue != nil {
+                    Button(L("Continue Anyway"), action: finish)
+                } else {
+                    Button(L("Done"), action: finish).keyboardShortcut(.defaultAction)
+                }
             }
         }
         .padding(22)
-        .frame(width: 480)
+        .frame(width: 460)
         .task {
             while !Task.isCancelled {
                 others = otherChargeLimiters()
@@ -2718,12 +3288,39 @@ final class PreviewWindow: NSWindow {
     override var canBecomeKey: Bool { true }
 }
 
+extension Notification.Name {
+    static let chargeSurfOpen = Notification.Name("io.github.mirakoz.chargesurf.open")   // object: page name or nil
+    static let chargeSurfLink = Notification.Name("io.github.mirakoz.chargesurf.link")   // object: URL
+}
+
+/// Links (chargesurf://...) and opening the app again from Finder or Spotlight.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Links that arrive before the menu bar item is ready (a cold launch from a link).
+    @MainActor static var pendingLinks: [URL] = []
+    @MainActor static var ready = false
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        MainActor.assumeIsolated {
+            for u in urls {
+                if AppDelegate.ready { NotificationCenter.default.post(name: .chargeSurfLink, object: u) }
+                else { AppDelegate.pendingLinks.append(u) }
+            }
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        NotificationCenter.default.post(name: .chargeSurfOpen, object: nil)
+        return false
+    }
+}
+
 @main
 struct ChargeSurfApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var m = Model(live: !CommandLine.arguments.contains("--preview"))
 
     init() {
-        // --preview out.png [--page main|power|devices|settings|onboarding|menubar] [--dark] [--demo sailing|charging|heat|battery|lowpower]: render to PNG and exit.
+        // --preview out.png [--page main|battery|power|devices|history|settings|advanced|onboarding|menubar] [--dark] [--demo sailing|charging|heat|battery|lowpower]: render to PNG and exit.
         let args = CommandLine.arguments
         // --notify-test: ask for permission if needed and show a sample "fully charged" notification.
         if args.contains("--notify-test") {
@@ -2746,15 +3343,18 @@ struct ChargeSurfApp: App {
                 let content: AnyView
                 switch page {
                 case "menubar": content = AnyView(MenuBarLabel().font(.system(size: 13)).padding(.horizontal, 8).padding(.vertical, 3))
-                case "settings": content = AnyView(Panel(showSettings: true))
-                case "stats": content = AnyView(Panel(showStats: true))
+                case "settings": content = AnyView(GeneralSettings().frame(width: 520, height: 560))
+                case "advanced": content = AnyView(AdvancedSettings().frame(width: 520, height: 1180))
+                case "battery", "history", "stats", "charge", "overview":
+                    model.section = WindowSection.normalized(page)
+                    content = AnyView(MainWindowDetail().frame(width: 560, height: model.section == "battery" ? 860 : 760))
                 case "sharecard":
                     let s = StatsSummary(model.stats, days: 7)
                     content = AnyView(ShareCard(summary: s, period: 7, lower: 60, upper: 80, health: 96))
-                case "power": content = AnyView(Panel(tab: "power"))
-                case "devices": content = AnyView(Panel(tab: "devices"))
+                case "power": content = AnyView(PowerPage(openSettings: {}).padding(16).frame(width: 320).environment(\.inWindow, true))
+                case "devices": content = AnyView(DevicesPage(openSettings: {}).padding(16).frame(width: 320).environment(\.inWindow, true))
                 case "onboarding": content = AnyView(OnboardingView())
-                default: content = AnyView(Panel(tab: "battery"))
+                default: content = AnyView(Panel())
                 }
                 let v = content.environmentObject(model)
                     .background(page == "menubar" ? Color.clear : Color(nsColor: .windowBackgroundColor))
@@ -2787,9 +3387,29 @@ struct ChargeSurfApp: App {
         MenuBarExtra {
             Panel().environmentObject(m)
         } label: {
-            FirstLaunch { MenuBarLabel().environmentObject(m) }
+            FirstLaunch(m: m) { MenuBarLabel().environmentObject(m) }
         }
         .menuBarExtraStyle(.window)
+
+        Window("ChargeSurf", id: "main") {
+            MainWindow().environmentObject(m)
+        }
+        .defaultSize(width: 780, height: 660)
+        .defaultLaunchBehavior(.suppressed)
+        .handlesExternalEvents(matching: [])
+        .commands {
+            CommandGroup(replacing: .newItem) {}
+            CommandGroup(before: .sidebar) {
+                ForEach(Array(WindowSection.all.enumerated()), id: \.element.id) { i, s in
+                    Button(s.title) { m.section = s.id }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
+                }
+                Divider()
+            }
+        }
+
+        SwiftUI.Settings {
+            SettingsView().environmentObject(m)
+        }
 
         Window(L("ChargeSurf Setup"), id: "onboarding") {
             OnboardingView().environmentObject(m)
@@ -2797,17 +3417,41 @@ struct ChargeSurfApp: App {
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
         .defaultLaunchBehavior(.suppressed)
+        .handlesExternalEvents(matching: [])
     }
 }
 
-/// Opens the setup guide once, the first time the app runs.
+/// Lives in the menu bar item, which is always there: opens the setup guide the first time the
+/// app runs, opens the main window when asked, and carries out chargesurf:// links.
 struct FirstLaunch<Content: View>: View {
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     @AppStorage(Pref.onboardingDone) private var done = false
+    let m: Model
     @ViewBuilder var content: Content
 
+    func open(_ section: String?) {
+        if section == "settings" {
+            openSettings()
+        } else {
+            if let section { m.section = WindowSection.normalized(section) }
+            openWindow(id: "main")
+        }
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func run(_ url: URL) { if let page = m.handle(url: url) { open(page) } }
+
     var body: some View {
-        content.task {
+        content
+        .onReceive(NotificationCenter.default.publisher(for: .chargeSurfOpen)) { open($0.object as? String) }
+        .onReceive(NotificationCenter.default.publisher(for: .chargeSurfLink)) { n in if let u = n.object as? URL { run(u) } }
+        .task {
+            AppDelegate.ready = true
+            AppDelegate.pendingLinks.forEach(run)
+            AppDelegate.pendingLinks = []
+        }
+        .task {
             guard !done else { return }
             try? await Task.sleep(nanoseconds: 800_000_000)
             openWindow(id: "onboarding")

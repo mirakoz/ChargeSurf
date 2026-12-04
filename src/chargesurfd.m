@@ -29,12 +29,21 @@
 // closed on adapter power, and turns the top-up on when the time comes. While applying it, a
 // short power assertion keeps the Mac awake; charging then continues in sleep.
 //
+// Sleep (sleep_stop=1): when the Mac goes to sleep while charging on adapter power, the
+// limit is pinned to the current percentage, so it does not charge while asleep. The
+// surfing limit comes back when it wakes. macOS can take a few minutes to apply a limit.
+//
+// Automatic Low Power Mode (low_power_below=N): on battery at or below N%, Low Power Mode
+// is turned on; it is turned off again on adapter power, if ChargeSurf turned it on.
+//
 // Usage (root): chargesurfd run | status | reset
 
 #import <Foundation/Foundation.h>
 #import <IOKit/ps/IOPowerSources.h>
 #import <IOKit/ps/IOPSKeys.h>
 #import <IOKit/pwr_mgt/IOPMLib.h>
+#import <IOKit/IOMessage.h>
+#include <pthread.h>
 #include <dlfcn.h>
 #include <math.h>
 #include <spawn.h>
@@ -61,6 +70,8 @@ typedef struct {
     int interval, full_charge, disabled;
     int low_power;   // one-shot request from the app: -1 none, 0 off, 1 on
     long full_charge_at;   // scheduled top-up start (unix time), 0 = none
+    int sleep_stop;        // pause charging while the Mac sleeps
+    int low_power_below;   // turn Low Power Mode on at or below this percentage on battery, 0 = off
 } Config;
 enum { MODE_CHARGE, MODE_SAIL };
 
@@ -79,7 +90,7 @@ static void log_msg(const char *fmt, ...) {
 // ---- Config -------------------------------------------------------------------
 
 static Config config_read(void) {
-    Config c = { 60, 80, 1, 35.0, 32.0, 30, 0, 0, -1, 0 };
+    Config c = { 60, 80, 1, 35.0, 32.0, 30, 0, 0, -1, 0, 0, 0 };
     FILE *f = fopen(CONFIG_PATH, "r");
     if (f) {
         char line[128];
@@ -96,6 +107,8 @@ static Config config_read(void) {
             else if (!strcmp(k, "disabled")) c.disabled = v != 0;
             else if (!strcmp(k, "low_power")) c.low_power = v == 0 || v == 1 ? (int)v : -1;
             else if (!strcmp(k, "full_charge_at")) c.full_charge_at = v > 0 ? (long)v : 0;
+            else if (!strcmp(k, "sleep_stop")) c.sleep_stop = v != 0;
+            else if (!strcmp(k, "low_power_below")) c.low_power_below = v >= 5 && v <= 95 ? (int)v : 0;
         }
         fclose(f);
     }
@@ -119,6 +132,8 @@ static void config_write(const Config *c) {
             c->interval, c->full_charge, c->disabled);
     if (c->low_power == 0 || c->low_power == 1) fprintf(f, "low_power=%d\n", c->low_power);
     if (c->full_charge_at > 0) fprintf(f, "full_charge_at=%ld\n", c->full_charge_at);
+    if (c->sleep_stop) fprintf(f, "sleep_stop=1\n");
+    if (c->low_power_below > 0) fprintf(f, "low_power_below=%d\n", c->low_power_below);
     fclose(f);
 }
 
@@ -319,6 +334,51 @@ static int wake_schedule(long when, int cancel) {
     return 0;
 }
 
+// ---- Sleep ---------------------------------------------------------------------------
+
+// The main loop and the sleep handler both change the macOS limit; one at a time.
+static pthread_mutex_t gApply = PTHREAD_MUTEX_INITIALIZER;
+static volatile int g_sleep_pinned = 0;   // limit pinned for sleep; the main loop leaves it alone
+static volatile int g_woke = 0;           // set on wake; the main loop re-applies its target
+static io_connect_t gRootPort = 0;
+
+static void power_event(void *ref, io_service_t service, natural_t msg, void *arg) {
+    (void)ref; (void)service;
+    @autoreleasepool {
+        if (msg == kIOMessageCanSystemSleep) { IOAllowPowerChange(gRootPort, (long)arg); return; }
+        if (msg == kIOMessageSystemWillSleep) {
+            Config c = config_read();
+            int pct = 0, ac = 0, charging = 0;
+            if (c.sleep_stop && !c.disabled && !c.full_charge && c.full_charge_at == 0
+                && !battery_read(&pct, &ac, &charging) && ac && charging && pct < 99) {
+                int target = pct < 10 ? 10 : pct;
+                pthread_mutex_lock(&gApply);
+                g_sleep_pinned = 1;
+                int r = set_target(target);
+                pthread_mutex_unlock(&gApply);
+                if (r < 0) log_msg("ERROR: going to sleep, could not pause charging (code %d)", r);
+                else log_msg("going to sleep: charging paused at %d%%", target);
+            }
+            IOAllowPowerChange(gRootPort, (long)arg);
+            return;
+        }
+        if (msg == kIOMessageSystemHasPoweredOn && g_sleep_pinned) {
+            g_sleep_pinned = 0; g_woke = 1;
+            notify_post(CONFIG_NOTIFICATION);   // wake the main loop
+        }
+    }
+}
+
+static void *power_thread(void *arg) {
+    (void)arg;
+    IONotificationPortRef port = NULL; io_object_t notifier = 0;
+    gRootPort = IORegisterForSystemPower(NULL, &port, power_event, &notifier);
+    if (!gRootPort) { log_msg("WARNING: sleep notifications unavailable; charging is not paused in sleep"); return NULL; }
+    CFRunLoopAddSource(CFRunLoopGetCurrent(), IONotificationPortGetRunLoopSource(port), kCFRunLoopDefaultMode);
+    CFRunLoopRun();
+    return NULL;
+}
+
 // ---- Daemon -------------------------------------------------------------------------
 
 static void status_write(int pct, int ac, double t, const char *mode, int target, int registered, const Config *c) {
@@ -330,6 +390,7 @@ static void status_write(int pct, int ac, double t, const char *mode, int target
     fprintf(f, "lower=%d\nupper=%d\nheat_protection=%d\nheat_stop=%.1f\nheat_resume=%.1f\nfull_charge=%d\ndisabled=%d\n",
             c->lower, c->upper, c->heat_enabled, c->heat_stop, c->heat_resume, c->full_charge, c->disabled);
     fprintf(f, "full_charge_at=%ld\nschedule=1\n", c->full_charge_at);   // schedule=1: this daemon knows full_charge_at
+    fprintf(f, "sleep_stop=%d\nlow_power_below=%d\nfeatures=2\n", c->sleep_stop, c->low_power_below);   // features=2: sleep and auto Low Power Mode
     fclose(f);
     rename(STATUS_PATH ".tmp", STATUS_PATH);
 }
@@ -360,6 +421,8 @@ static int run_daemon(void) {
     int token = 0; notify_register_check(CONFIG_NOTIFICATION, &token);
     long wake_at = 0;                       // the wake this daemon scheduled, 0 = none
     IOPMAssertionID awake = kIOPMNullAssertionID;
+    int lp_auto = 0;                        // Low Power Mode was turned on by low_power_below
+    pthread_t pt; if (!pthread_create(&pt, NULL, power_thread, NULL)) pthread_detach(pt);
     log_msg("started: percent=%d adapter=%d mode=%s%s%s", pct, ac, mode == MODE_CHARGE ? "charging" : "sailing",
             c.full_charge ? " +full_charge" : "", c.disabled ? " +disabled" : "");
 
@@ -393,6 +456,15 @@ static int run_daemon(void) {
         }
         if (battery_read(&pct, &ac, &charging)) { sleep(c.interval); continue; }
         double t = battery_temp();
+
+        // Automatic Low Power Mode. Only undo what ChargeSurf turned on itself.
+        if (c.low_power_below > 0 && !ac && pct <= c.low_power_below && !lp_auto) {
+            if (NSProcessInfo.processInfo.isLowPowerModeEnabled) lp_auto = -1;   // already on: leave it to the user
+            else if (!low_power_apply(1)) { lp_auto = 1; log_msg("Low Power Mode on: battery at %d%% (<= %d%%)", pct, c.low_power_below); }
+        } else if (lp_auto && (ac || c.low_power_below == 0)) {
+            if (lp_auto == 1 && !low_power_apply(0)) log_msg("Low Power Mode off: %s", ac ? "on adapter power" : "automatic mode turned off");
+            lp_auto = 0;
+        }
 
         // Top-up turns itself off once the battery reaches 100%.
         if (c.full_charge && pct >= 100) {
@@ -446,9 +518,11 @@ static int run_daemon(void) {
         if (c.disabled) target = 100;
         if (target < 10) target = 10;
 
-        // Apply / repair. 100 = macOS limit released.
+        // Apply / repair. 100 = macOS limit released. Not while the sleep handler holds the limit.
+        pthread_mutex_lock(&gApply);
+        if (g_woke) { g_woke = 0; last_written = -1; log_msg("awake: back to %d%%", target); }
         int pl = 0, pe = 0, al = 0, ae = 0;
-        int readable = pref_read(&pl, &pe) == 0 && agent_state(&al, &ae) == 0;
+        int readable = !g_sleep_pinned && pref_read(&pl, &pe) == 0 && agent_state(&al, &ae) == 0;
         int registered = registered_limit();
         if (readable && target >= 100) {
             if (pe || ae || registered > 0) {
@@ -471,6 +545,7 @@ static int run_daemon(void) {
             last_written = target;
             registered = registered_limit();
         }
+        pthread_mutex_unlock(&gApply);
         if (time(NULL) - window > 600) { window = time(NULL); interference = 0; }
         else if (interference > 3) { log_msg("WARNING: limit keeps being overridden, backing off for 10 minutes"); sleep(600); interference = 0; window = time(NULL); }
 

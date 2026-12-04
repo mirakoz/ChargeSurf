@@ -82,7 +82,7 @@ struct RangeTrack: View {
         }
         .frame(height: 6)
         .accessibilityElement()
-        .accessibilityLabel(L("Surfing range"))
+        .accessibilityLabel(L("Charge range"))
         .accessibilityValue("\(pct(lower)) – \(pct(upper))")
     }
 }
@@ -159,7 +159,7 @@ struct MediumView: View {
         HStack(alignment: .top, spacing: 16) {
             SmallView(e: e).frame(width: 118)
             VStack(alignment: .leading, spacing: 6) {
-                Text(L("Surfing range")).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                Text(L("Charge range")).font(.caption.weight(.medium)).foregroundStyle(.secondary)
                 Text("\(pct(e.lower)) – \(pct(e.upper))").font(.headline).monospacedDigit()
                 if let w = e.snapshot.weekInRange {
                     Text(L("%@ in range this week", pct(w))).font(.caption).foregroundStyle(.secondary)
@@ -195,7 +195,7 @@ struct BatteryWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "ChargeSurfBattery", provider: Provider()) { EntryView(e: $0) }
             .configurationDisplayName("ChargeSurf")
-            .description(L("Battery level, mode and surfing range."))
+            .description(L("Battery level, mode and charge range."))
             .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -259,13 +259,13 @@ struct ProtectionValue: ControlValueProvider {
 struct TopUpControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "ChargeSurfTopUp", provider: TopUpValue()) { on in
-            ControlWidgetToggle(L("Top up to 100%"), isOn: on, action: TopUpIntent()) { on in
+            ControlWidgetToggle(L("Charge to 100%"), isOn: on, action: TopUpIntent()) { on in
                 Label(on ? L("Charging") : L("Off"), systemImage: "battery.100percent.bolt")
             }
             .tint(.green)
         }
-        .displayName(LocalizedStringResource(stringLiteral: L("Top up to 100%")))
-        .description(LocalizedStringResource(stringLiteral: L("Charges to 100% once, then goes back to the surfing range.")))
+        .displayName(LocalizedStringResource(stringLiteral: L("Charge to 100%")))
+        .description(LocalizedStringResource(stringLiteral: L("Charges to 100% once, then goes back to the charge range.")))
     }
 }
 

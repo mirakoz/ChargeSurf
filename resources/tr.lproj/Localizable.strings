@@ -2,91 +2,58 @@
 
 "Battery charging" = "Şarj oluyor";
 "Running on adapter" = "Adaptörden çalışıyor";
-"Plugged in, draining to limit" = "Adaptör takılı, limite iniyor";
 "Running on battery" = "Pilden çalışıyor";
 
-"Sailing" = "Yelken";
+"Holding" = "Tutuluyor";
 "Charging" = "Şarj";
 "Heat protection" = "Isı koruması";
 "Full charge" = "Tam şarj";
 "Disabled" = "Devre dışı";
 "Unknown" = "Bilinmiyor";
 
-"Won't charge until below %@" = "%@ seviyesinin altına inene kadar şarj etmez";
 "Charging up to %@" = "%@ seviyesine kadar dolduruyor";
-"Battery is hot, charging paused" = "Batarya sıcak, şarj durduruldu";
-"Charging to 100%, then back to surfing" = "%100'e dolduruyor, sonra surfing'e döner";
+"Battery is hot, charging paused" = "Pil sıcak, şarj durduruldu";
+"Charging to 100%, then back to the charge range" = "%100'e dolduruyor, sonra şarj aralığına döner";
 "macOS default charging" = "macOS varsayılan şarj davranışı";
 
-"Background service is not responding. Protection may be off." = "Arka plan servisi yanıt vermiyor. Koruma çalışmıyor olabilir.";
 "Cannot write settings. Re-run the installer: sudo ./install.sh" = "Ayar dosyasına yazılamadı. Kurulumu tekrar çalıştır: sudo ./install.sh";
 
-"Surfing range" = "Surfing aralığı";
+"Charge range" = "Şarj aralığı";
 "Lower limit" = "Alt sınır";
 "Upper limit" = "Üst sınır";
-"Stop charging at" = "Şarjı kes";
 
 "Top up to 100%" = "Tam şarj et";
-"Stop top-up" = "Tam şarjı durdur";
-"Disable" = "Devre dışı";
-"Enable" = "Etkinleştir";
 
-"macOS limit %@" = "macOS limiti %@";
-"No macOS limit" = "macOS limiti yok";
-"Quit" = "Çık";
 
 /* Durations */
 "%d h %d min" = "%d sa %d dk";
 "%d min" = "%d dk";
 "%@ left" = "%@ kaldı";
 "≈ %@ to %@" = "%2$@ seviyesine ≈ %1$@";
-"From %@ to %@: ≈ %@" = "%@ → %@: ≈ %@";
-"Top-up from %@ to 100%%: ≈ %@" = "Tam şarj (%@ → %%100): ≈ %@";
 
 /* Settings */
 "Settings" = "Ayarlar";
 "Back" = "Geri";
 "Menu bar" = "Menü çubuğu";
-"Mode icon" = "Mod simgesi";
-"Battery percentage" = "Pil yüzdesi";
-"Time left on battery" = "Pilde kalan süre";
-"Time to target while charging" = "Şarj olurken hedefe kalan süre";
-"Preview:" = "Önizleme:";
 "Help" = "Yardım";
 "Setup guide" = "Kurulum rehberi";
-"Open log" = "Log'u aç";
+"Open log" = "Kayıtları aç";
 "Project page and bug reports" = "Proje sayfası ve hata bildirimi";
 
 /* Setup guide */
 "ChargeSurf Setup" = "ChargeSurf Kurulumu";
 "Welcome to ChargeSurf" = "ChargeSurf'e hoş geldin";
-"A few macOS settings to check once. It takes about a minute." = "Bir kez kontrol edilecek birkaç macOS ayarı. Yaklaşık bir dakika sürer.";
-"Allow it in the background" = "Arka planda çalışmasına izin ver";
-"After installing, macOS may show \"Background Items Added\". Keep ChargeSurf and chargesurfd switched on under Login Items & Extensions > Allow in the Background, or protection stops." = "Kurulumdan sonra macOS \"Arka Plan Öğeleri Eklendi\" bildirimi gösterebilir. Giriş Öğeleri ve Uzantılar > Arka Planda İzin Ver altında ChargeSurf ve chargesurfd açık kalsın, yoksa koruma durur.";
 "Open Login Items" = "Giriş Öğelerini aç";
-"Leave macOS's Charge Limit alone" = "macOS'un Şarj Limiti ayarına dokunma";
-"ChargeSurf drives the Charge Limit in Battery settings itself. Changing it there fights ChargeSurf; use this app instead. If your Mac sometimes charges to 100% on its own, try turning off Optimized Battery Charging." = "ChargeSurf, Pil ayarlarındaki Şarj Limiti'ni kendisi yönetir. Orada değiştirirsen ChargeSurf ile çakışır; bunun yerine bu uygulamayı kullan. Mac'in bazen kendiliğinden %100'e şarj oluyorsa Optimize Edilmiş Pil Şarjı'nı kapatmayı dene.";
-"Open Battery settings" = "Pil ayarlarını aç";
-"Quit other charge limiters" = "Diğer şarj sınırlayıcıları kapat";
-"AlDente, batt and similar tools change the same limit. Quit them and remove them (including their helper) before using ChargeSurf." = "AlDente, batt ve benzeri araçlar aynı limiti değiştirir. ChargeSurf'ü kullanmadan önce onları kapat ve yardımcı servisleriyle birlikte kaldır.";
-"Language" = "Dil";
-"ChargeSurf follows your system language. You can pick a language for ChargeSurf alone under Language & Region > Applications." = "ChargeSurf sistem dilini izler. Sadece ChargeSurf için dili Dil ve Bölge > Uygulamalar altından seçebilirsin.";
-"Open Language & Region" = "Dil ve Bölge'yi aç";
-"Check that it works" = "Çalıştığını kontrol et";
-"Click the icon in the menu bar. The panel shows the current mode, for example Sailing. If it says the background service is not responding, run sudo ./install.sh again." = "Menü çubuğundaki simgeye tıkla. Panel o anki modu gösterir, örneğin Yelken. Arka plan servisinin yanıt vermediğini söylüyorsa sudo ./install.sh komutunu yeniden çalıştır.";
-"You can open this guide again from Settings." = "Bu rehberi Ayarlar'dan tekrar açabilirsin.";
 "Done" = "Tamam";
 
 /* Power tab */
-"Battery" = "Batarya";
-"Power" = "Güç";
 "%d W charger" = "%d W şarj aleti";
 "%d W USB-C PD charger" = "%d W USB-C PD şarj aleti";
 "Mac is using now" = "Mac'in şu anki tüketimi";
-"From the battery" = "Tamamı bataryadan";
+"From the battery" = "Tamamı pilden";
 "All from the adapter" = "Tamamı adaptörden";
-"Adapter %@, battery charging %@" = "Adaptör %@, batarya %@ ile şarj oluyor";
-"Adapter %@, battery adding %@" = "Adaptör %@, batarya %@ destek veriyor";
+"Adapter %@, battery charging %@" = "Adaptör %@, pil %@ ile şarj oluyor";
+"Adapter %@, battery adding %@" = "Adaptör %@, pil %@ destek veriyor";
 "Average use" = "Ortalama tüketim";
 "Last hour" = "Son 1 saat";
 "Last 12 hours" = "Son 12 saat";
@@ -107,7 +74,7 @@
 "Enough power for your use" = "Kullanımına yetecek güçte";
 "Highest 1-minute use in 12 h: %@ of %d W." = "Son 12 saatte en yüksek 1 dakikalık tüketim: %1$@ (sınır %2$d W).";
 "Close to its limit" = "Sınırına yakın";
-"Highest 1-minute use in 12 h: %@ of %d W. Under heavy load the battery may have to help." = "Son 12 saatte en yüksek 1 dakikalık tüketim: %1$@ (sınır %2$d W). Yoğun yükte bataryanın destek vermesi gerekebilir.";
+"Highest 1-minute use in 12 h: %@ of %d W. Under heavy load the battery may have to help." = "Son 12 saatte en yüksek 1 dakikalık tüketim: %1$@ (sınır %2$d W). Yoğun yükte pilin destek vermesi gerekebilir.";
 "Steady voltage" = "Voltaj kararlı";
 "At the Mac: %@ now, lowest %@ (nominal %@)." = "Mac girişinde şu an %@, en düşük %@ (anma değeri %@).";
 "Voltage drops" = "Voltaj düşüyor";
@@ -147,47 +114,29 @@
 "Nothing is plugged into the USB-C ports." = "USB-C portlarına takılı bir şey yok.";
 "Port power comes from macOS and updates about once a minute. iPhone and iPad details need Trust This Computer on the device." = "Port güçleri macOS'tan gelir ve yaklaşık dakikada bir güncellenir. iPhone ve iPad ayrıntıları için cihazda \"Bu Bilgisayara Güven\" onayı gerekir.";
 "Port %d" = "Port %d";
-"Notifications" = "Bildirimler";
-"When a device is fully charged" = "Bir cihaz tam dolunca";
 "For iPhone, iPad and AirPods charging from this Mac." = "Bu Mac'ten şarj olan iPhone, iPad ve AirPods için.";
 "%@ is fully charged" = "%@ tamamen doldu";
-"You can unplug it from your Mac." = "Mac'ten çıkarabilirsiniz.";
+"You can unplug it from your Mac." = "Mac'ten çıkarabilirsin.";
 
 "Low Power Mode" = "Düşük Güç Modu";
-"On whenever the Mac runs on battery" = "Mac pilden çalıştığı sürece açık";
-"Uses less energy, may slow the Mac a little" = "Daha az enerji harcar, Mac biraz yavaşlayabilir";
 "Service recommended" = "Servis önerilir";
-"%@ to %@, battery at %@" = "%@ ile %@ arası, pil %@";
 "Power use, last 12 hours" = "Güç kullanımı, son 12 saat";
 "OK" = "Tamam";
 "Worth a look" = "Göz atmaya değer";
 "Note" = "Bilgi";
-"Settings…" = "Ayarlar…";
 "Quit ChargeSurf" = "ChargeSurf'ten çık";
-"More" = "Diğer";
-"View" = "Görünüm";
 "Battery at %@" = "Pil %@";
-"Pauses at %@, resumes at %@" = "%@'de durur, %@'ye düşünce devam eder";
 "Change" = "Değiştir";
-"Charge control" = "Şarj kontrolü";
-"macOS limit" = "macOS limiti";
-"The Charge Limit that ChargeSurf has set in macOS right now." = "ChargeSurf'ün şu an macOS'ta ayarladığı şarj limiti.";
-"CHECK" = "KONTROL";
 "ON BATTERY" = "PİLDE";
-"SAILING" = "YELKEN";
+"HOLDING" = "TUTULUYOR";
 "CHARGING" = "ŞARJ";
 "COOLING" = "SOĞUYOR";
 "TOP-UP" = "TAM ŞARJ";
 "OFF" = "KAPALI";
-"Style" = "Görünüm";
 "Icon" = "Simge";
-"Text" = "Metin";
 "Temperature unit" = "Sıcaklık birimi";
 "Automatic" = "Otomatik";
 "%@ h" = "%@ sa";
-"This week: %@ of plugged-in time in range" = "Bu hafta: prizdeki sürenin %@ kadarı aralıkta";
-"Stats: collecting data" = "İstatistik: veri toplanıyor";
-"Opens the Stats page" = "İstatistik sayfasını açar";
 "In range" = "Aralıkta";
 "Near 100%" = "%100'e yakın";
 "Other" = "Diğer";
@@ -199,7 +148,7 @@
 "Plugged-in hours per day" = "Günlük prizde geçen saat";
 "Plugged in" = "Prizde";
 "On battery" = "Pilde";
-"Without a charge limit, the battery would have sat near 100%% for most of the %@ plugged in." = "Şarj limiti olmasaydı pil, prizde geçen %@ sürenin çoğunu %%100'e yakın geçirecekti.";
+"Without a charge limit, the battery would have sat near 100%% for most of the %@ plugged in." = "Şarj sınırı olmasaydı pil, prizde geçen %@ sürenin çoğunu %%100'e yakın geçirecekti.";
 "Stats appear after about half an hour on adapter power. ChargeSurf counts while the app is running." = "İstatistikler adaptörde yaklaşık yarım saat geçtikten sonra görünür. ChargeSurf, uygulama açıkken sayar.";
 "Battery health" = "Pil sağlığı";
 "Since %@: %@ cycles, health %@ → %@" = "%@ tarihinden beri: %@ döngü, sağlık %@ → %@";
@@ -208,36 +157,20 @@
 "Copy image" = "Görseli kopyala";
 "This week" = "Bu hafta";
 "Last 30 days" = "Son 30 gün";
-"Needs the updated background service: run sudo ./install.sh again." = "Güncel arka plan servisi gerekiyor: sudo ./install.sh komutunu yeniden çalıştır.";
 "Charging to 100%% for %@" = "%@ için %%100'e şarj oluyor";
-"Today, %@" = "Bugün, %@";
-"Tomorrow, %@" = "Yarın, %@";
 "%@ · starts charging around %@" = "%@ · şarj %@ civarında başlar";
 "Full by" = "Şu saatte dolu";
-"Tops up as late as possible, so the battery is full on time but sits at 100% only briefly." = "Şarjı olabildiğince geç başlatır; pil zamanında dolar ama %100'de çok kısa kalır.";
-"The background service is running." = "Arka plan servisi çalışıyor.";
-"The background service is not responding. Check the switches above, or run sudo ./install.sh again." = "Arka plan servisi yanıt vermiyor. Yukarıdaki anahtarlara bak ya da sudo ./install.sh komutunu yeniden çalıştır.";
-"macOS has no limit right now, as ChargeSurf asked." = "ChargeSurf'ün istediği gibi macOS'ta şu an limit yok.";
-"macOS shows the limit ChargeSurf set: %@." = "macOS, ChargeSurf'ün ayarladığı limiti gösteriyor: %@.";
-"macOS shows %@, ChargeSurf asked for %@. Right after a change this is normal for a few minutes; if it lasts, check Battery settings." = "macOS %@ gösteriyor, ChargeSurf %@ istedi. Bir değişiklikten hemen sonra birkaç dakika böyle olabilir; sürerse Pil ayarlarına bak.";
-"no limit" = "limit yok";
-"No other charge limiter is running." = "Başka bir şarj sınırlayıcı çalışmıyor.";
-"Running now: %@. Quit it before using ChargeSurf." = "Şu an çalışıyor: %@. ChargeSurf'ü kullanmadan önce kapat.";
-"ChargeSurf is in %@." = "ChargeSurf şu an %@.";
-"Working: %@, macOS limit %@." = "Çalışıyor: %@, macOS limiti %@.";
-"none" = "yok";
-"Not working yet. Start with step 1." = "Henüz çalışmıyor. 1. adımdan başla.";
 "Protection keeps running when the app is closed." = "Uygulama kapalıyken de koruma çalışmaya devam eder.";
 
 /* Widget */
 "Not responding" = "Yanıt vermiyor";
 "%@ in range this week" = "Bu hafta %@ aralıkta";
-"Battery level, mode and surfing range." = "Pil seviyesi, mod ve surfing aralığı.";
+"Battery level, mode and charge range." = "Pil seviyesi, mod ve şarj aralığı.";
 "Charge protection" = "Şarj koruması";
 "On" = "Açık";
 "Off" = "Kapalı";
-"Charges to 100% once, then goes back to the surfing range." = "Bir kez %100'e şarj eder, sonra surfing aralığına döner.";
-"Turns ChargeSurf's charge limit on or off." = "ChargeSurf'ün şarj limitini açar veya kapatır.";
+"Charges to 100% once, then goes back to the charge range." = "Bir kez %100'e şarj eder, sonra şarj aralığına döner.";
+"Turns ChargeSurf's charge limit on or off." = "ChargeSurf'ün şarj sınırını açar veya kapatır.";
 
 /* Badges */
 "Badges" = "Rozetler";
@@ -260,3 +193,129 @@
 "Heat protection stepped in" = "Isı koruması devreye girdi";
 "Not needed yet" = "Henüz gerekmedi";
 "Earned. %@" = "Kazanıldı. %@";
+
+/* 0.3: main window, sleep, automatic Low Power Mode, links */
+"At %@ or below" = "%@ ve altında";
+"Back to the charge range" = "Şarj aralığına dön";
+"Copy link" = "Linki kopyala";
+"Heat protection is off" = "Isı koruması kapalı";
+"In the Shortcuts app, add Open URLs with one of these links. Click a row to copy its link." = "Kestirmeler uygulamasında URL'leri Aç eylemini bu linklerden biriyle ekle. Linki kopyalamak için satıra tıkla.";
+"Low Power Mode is on" = "Düşük Güç Modu açık";
+"Lower and upper limit" = "Alt ve üst sınır";
+"Never" = "Hiçbir zaman";
+"Set the range to 60-80%" = "Aralığı %60-80 yap";
+"Show the battery's own level" = "Pilin kendi seviyesini göster";
+"The battery's own level is the charge it reports itself. macOS rounds and smooths it, so the two can differ by a few percent." = "Pilin kendi seviyesi, pilin kendisinin bildirdiği şarjdır. macOS bunu yuvarlayıp yumuşatır, bu yüzden ikisi birkaç puan farklı olabilir.";
+"When the Mac goes to sleep on adapter power, charging pauses where it is and the charge range comes back when it wakes. macOS can take a few minutes to apply it." = "Mac prizdeyken uykuya geçince şarj olduğu yerde durur, uyanınca şarj aralığı geri gelir. macOS'in bunu uygulaması birkaç dakika sürebilir.";
+"macOS shows %@" = "macOS'te %@";
+
+/* Phase 1 wording fixes */
+"Charges again below %@" = "%@ altına inince yeniden şarj eder";
+"Plugged in, using the battery for a moment" = "Prizde, kısa süre pilden çalışıyor";
+"macOS does this briefly after a limit change." = "macOS sınır değişince bunu kısa bir süre yapar.";
+"When plugged in, charges to 100%" = "Prize takınca %100'e kadar şarj eder";
+"When plugged in, charges only if below %@" = "Prize takınca yalnızca %@ altındaysa şarj eder";
+"When plugged in, charges up to %@" = "Prize takınca %@ seviyesine kadar şarj eder";
+"1 accessory" = "1 aksesuar";
+"%d accessories" = "%d aksesuar";
+"Once, today at %@" = "Bir kez, bugün %@";
+"Once, tomorrow at %@" = "Bir kez, yarın %@";
+"One time only: tops up as late as possible, so the battery is full on time but sits at 100% only briefly. Then it turns itself off." = "Yalnızca bir kez: şarjı olabildiğince geç başlatır; pil zamanında dolar ama %100'de çok kısa kalır. Sonra kendiliğinden kapanır.";
+"Holding at %@" = "%@ seviyesinde tutuluyor";
+
+/* Single-page panel */
+"Your battery isn't protected right now" = "Pilin şu an korunmuyor";
+"ChargeSurf is paused" = "ChargeSurf duraklatıldı";
+"Charging to %@" = "%@ seviyesine şarj oluyor";
+"Charging to 100%" = "%100'e şarj oluyor";
+"Paused: battery is warm" = "Duraklatıldı: pil ısındı";
+"About %@ left" = "Yaklaşık %@ kaldı";
+"ChargeSurf isn't running in the background" = "ChargeSurf arka planda çalışmıyor";
+"Your Mac charges to 100% as usual" = "Mac her zamanki gibi %100'e şarj oluyor";
+"Then back to %@–%@" = "Sonra %@–%@ aralığına döner";
+"%@ now, charging resumes at %@" = "Şu an %@, şarj %@ olunca devam eder";
+"Charging resumes at %@" = "Şarj %@ olunca devam eder";
+"Keeps %@–%@" = "%@–%@ arasında tutar";
+"Change…" = "Değiştir…";
+"Now (about %@)" = "Şimdi (yaklaşık %@)";
+"Now" = "Şimdi";
+"Resume ChargeSurf" = "ChargeSurf'ü sürdür";
+"Stop charging to 100%" = "%100'e şarjı durdur";
+"Be Full By…" = "Şu saatte dolu olsun…";
+"Charge to 100%" = "%100'e şarj et";
+"Click to charge to 100% now; open the menu to be full by a time." = "Tıklayınca hemen %100'e şarj eder; belli bir saatte dolu olması için menüyü aç.";
+"Battery is warm: %@" = "Pil ısınıyor: %@";
+"Cancel" = "İptal";
+"1 device" = "1 cihaz";
+"%d devices" = "%d cihaz";
+"Power and devices" = "Güç ve cihazlar";
+"Opens ChargeSurf" = "ChargeSurf'ü açar";
+"Open ChargeSurf…" = "ChargeSurf'ü aç…";
+"Pause ChargeSurf" = "ChargeSurf'ü duraklat";
+"Charge range %@ to %@, battery at %@" = "Şarj aralığı %@ ile %@ arası, pil %@";
+
+/* Window, Settings, setup and repair */
+"%@ is also limiting charging. Quit it so the two don't conflict." = "%@ de şarjı sınırlıyor. Çakışmamaları için onu kapat.";
+"ATTENTION" = "DİKKAT";
+"About %@" = "Yaklaşık %@";
+"Advanced" = "Gelişmiş";
+"Background service" = "Arka plan servisi";
+"Battery" = "Pil";
+"Change Range…" = "Aralığı değiştir…";
+"Charge limit in macOS" = "macOS'taki şarj sınırı";
+"Charge to 100% now" = "Şimdi %100'e şarj et";
+"ChargeSurf is protecting your battery" = "ChargeSurf pilini koruyor";
+"ChargeSurf isn't running in the background. Check that it is allowed in Login Items, or repair it (you'll be asked for your password)." = "ChargeSurf arka planda çalışmıyor. Giriş Öğeleri'nde izinli olduğuna bak ya da onar (şifren sorulur).";
+"ChargeSurf needs a quick update to use all features. You'll be asked for your password." = "Tüm özellikler için ChargeSurf'ün kısa bir güncellemeye ihtiyacı var. Şifren sorulacak.";
+"ChargeSurf needs a quick update to use this." = "Bunu kullanmak için ChargeSurf'ün kısa bir güncellemeye ihtiyacı var.";
+"ChargeSurf needs to finish setting up. You'll be asked for your password." = "ChargeSurf'ün kurulumu tamamlaması gerekiyor. Şifren sorulacak.";
+"ChargeSurf needs to run in the background. Turn on ChargeSurf in Login Items." = "ChargeSurf'ün arka planda çalışması gerekiyor. Giriş Öğeleri'nde ChargeSurf'ü aç.";
+"Continue Anyway" = "Yine de devam et";
+"Diagnostics" = "Tanılama";
+"Don't charge while the Mac is asleep" = "Mac uykudayken şarj etme";
+"Everything is set up." = "Her şey hazır.";
+"Finish Setup…" = "Kurulumu tamamla…";
+"Fix…" = "Onar…";
+"General" = "Genel";
+"Heat protection is off. Turn it on in the ChargeSurf window." = "Isı koruması kapalı. ChargeSurf penceresinden açabilirsin.";
+"History" = "Geçmiş";
+"Icon and percentage" = "Simge ve yüzde";
+"It didn't work. Open the log in Settings > Advanced for details." = "Olmadı. Ayrıntılar için Ayarlar > Gelişmiş'ten kayıtları aç.";
+"Need a full battery for a trip? Click the boat in the menu bar and choose Charge to 100%." = "Yolculuk için dolu pil mi lazım? Menü çubuğunda tekneye tıkla ve %100'e şarj et'i seç.";
+"Needs an update" = "Güncelleme gerekiyor";
+"Not installed" = "Kurulu değil";
+"Notify me when a device is fully charged" = "Bir cihaz dolunca bana bildir";
+"On battery power, at that level. It turns off again when you plug in." = "Pilden çalışırken o seviyede açılır. Prize takınca yeniden kapanır.";
+"Open Battery Settings" = "Pil ayarlarını aç";
+"Open Shortcuts" = "Kestirmeler'i aç";
+"Pause" = "Duraklat";
+"Pause ChargeSurf?" = "ChargeSurf duraklatılsın mı?";
+"Pause ChargeSurf…" = "ChargeSurf'ü duraklat…";
+"Pause charging at" = "Şarjı duraklatma sıcaklığı";
+"Pause charging when the battery is warm" = "Pil ısınınca şarjı duraklat";
+"Pauses at %@ and resumes at %@. The default, 35 °C, suits most people." = "%@'de durur, %@'ye düşünce devam eder. Varsayılan 35 °C çoğu kişiye uygundur.";
+"Pauses at %@ and resumes at %@. You can change the temperature in Settings > Advanced." = "%@'de durur, %@'ye düşünce devam eder. Sıcaklığı Ayarlar > Gelişmiş'ten değiştirebilirsin.";
+"Percentage" = "Yüzde";
+"Power" = "Güç";
+"Preview" = "Önizleme";
+"Recommended: 60–80%. ChargeSurf charges to the upper limit, then holds the charge on adapter power until the battery drops below the lower limit. A new upper limit applies the next time the Mac charges; the battery is never drained to reach it." = "Önerilen: %60–80. ChargeSurf üst sınıra kadar şarj eder, sonra pil alt sınırın altına inene kadar prizdeyken şarjı olduğu yerde tutar. Yeni üst sınır Mac bir sonraki şarj olduğunda geçerli olur; buna ulaşmak için pil hiç boşaltılmaz.";
+"Removes the background service and the app. Your Mac goes back to charging normally." = "Arka plan servisini ve uygulamayı kaldırır. Mac normal şarj davranışına döner.";
+"Running" = "Çalışıyor";
+"Shortcuts" = "Kestirmeler";
+"Show" = "Göster";
+"Show %@" = "%@'yi göster";
+"Show the time left" = "Kalan süreyi göster";
+"Status word and percentage" = "Durum kelimesi ve yüzde";
+"Temperature" = "Sıcaklık";
+"This copy of ChargeSurf has no background service inside. Download it again from the project page." = "Bu ChargeSurf kopyasının içinde arka plan servisi yok. Proje sayfasından yeniden indir.";
+"Turn on Low Power Mode automatically" = "Düşük Güç Modu'nu otomatik aç";
+"Uninstall" = "Kaldır";
+"Uninstall ChargeSurf?" = "ChargeSurf kaldırılsın mı?";
+"Uninstall ChargeSurf…" = "ChargeSurf'ü kaldır…";
+"Update…" = "Güncelle…";
+"While ChargeSurf is paused, your Mac charges to 100% as usual." = "ChargeSurf duraklatıldığında Mac her zamanki gibi %100'e şarj olur.";
+"While your Mac is plugged in, ChargeSurf keeps the battery between %@ and %@. Batteries last longer when they don't sit at 100%%." = "Mac prizdeyken ChargeSurf pili %@ ile %@ arasında tutar. Piller %%100'de beklemediklerinde daha uzun ömürlü olur.";
+"Your Mac charges to 100% as usual until you resume ChargeSurf." = "ChargeSurf'ü sürdürene kadar Mac her zamanki gibi %100'e şarj olur.";
+"Your Mac will go back to charging normally. Your stats will be deleted. You'll be asked for your password." = "Mac normal şarj davranışına döner. İstatistiklerin silinir. Şifren sorulacak.";
+"macOS is using a different charge limit. Leave Battery > Charge Limit as it is while ChargeSurf runs." = "macOS farklı bir şarj sınırı kullanıyor. ChargeSurf çalışırken Pil > Şarj Sınırı ayarına dokunma.";
+"Reinstall Background Service…" = "Arka plan servisini yeniden kur…";
