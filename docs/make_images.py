@@ -90,10 +90,10 @@ def hero():
     # title block
     x = 110
     d.text((x, 250), "ChargeSurf", font=font(104, "Bold"), fill=(255, 255, 255))
-    d.text((x, 385), "Battery charge surfing and heat protection", font=font(40, "Medium"), fill=(220, 236, 245))
+    d.text((x, 385), "Battery charge limits and heat protection", font=font(40, "Medium"), fill=(220, 236, 245))
     d.text((x, 437), "for Apple Silicon MacBooks on macOS 27", font=font(40, "Medium"), fill=(220, 236, 245))
     chip_pos = []
-    chips = ["60–80% surfing", "Sails on adapter power", "Heat cutoff", "Menu bar app"]
+    chips = ["60–80% charge range", "Holds on adapter power", "Heat cutoff", "Menu bar app"]
     cx, cy = x, 530
     f = font(27, "Semibold")
     for t in chips:
@@ -117,7 +117,7 @@ def hero():
 # ---------------------------------------------------------------- states grid
 
 def states(theme):
-    names = [("sailing", "Sailing on adapter power"), ("battery", "On battery, time left"),
+    names = [("sailing", "Holding on adapter power"), ("battery", "On battery, time left"),
              ("charging", "Charging to the upper limit"), ("heat", "Heat protection")]
     dark = theme == "dark"
     bg = (13, 17, 23, 255) if dark else (255, 255, 255, 255)
@@ -156,14 +156,14 @@ def settings_onboarding(theme):
     c = Image.new("RGBA", (W, H), bg)
     d = ImageDraw.Draw(c)
     d.text((gap + st.width // 2, 36), "Settings: menu bar and notifications", font=font(30, "Semibold"), fill=fg, anchor="mt")
-    d.text((gap * 2 + st.width + ob.width // 2, 36), "Setup guide on first launch", font=font(30, "Semibold"), fill=fg, anchor="mt")
+    d.text((gap * 2 + st.width + ob.width // 2, 36), "Welcome screen on first launch", font=font(30, "Semibold"), fill=fg, anchor="mt")
     a = 60 if not dark else 140
     paste_with_shadow(c, st, (gap, top), radius=18, blur=16, offset=(0, 6), alpha=a)
     paste_with_shadow(c, ob, (gap * 2 + st.width, top), radius=18, blur=16, offset=(0, 6), alpha=a)
     c.convert("RGB").save(OUT / f"settings-guide-{theme}.png", optimize=True)
 
 
-def power(theme, name="power", title="The Power tab", notes=None):
+def power(theme, name="power", title="Power and charger", notes=None):
     dark = theme == "dark"
     bg = (13, 17, 23, 255) if dark else (255, 255, 255, 255)
     fg = (230, 237, 243) if dark else (31, 35, 40)
@@ -197,7 +197,7 @@ def power(theme, name="power", title="The Power tab", notes=None):
 
 
 def devices(theme):
-    power(theme, "devices", "The Devices tab", [
+    power(theme, "devices", "Devices", [
         (150, "Power out", ["What the Mac gives out over USB-C,", "port by port, every minute."]),
         (310, "iPhone and iPad", ["Charge level, time to full, power into", "the battery, battery health and cycles.",
                                   "Needs Trust This Computer on the device."]),
@@ -220,7 +220,7 @@ def stats_widget(theme):
     c = Image.new("RGBA", (W, H), bg)
     d = ImageDraw.Draw(c)
     a = 60 if not dark else 140
-    d.text((gap + st.width // 2, 40), "Stats and badges", font=font(34, "Semibold"), fill=fg, anchor="mt")
+    d.text((gap + st.width // 2, 40), "History: stats and badges", font=font(34, "Semibold"), fill=fg, anchor="mt")
     paste_with_shadow(c, st, (gap, top), radius=18, blur=16, offset=(0, 6), alpha=a)
     x = gap * 2 + st.width
     d.text((x + right // 2, 40), "Desktop widget", font=font(34, "Semibold"), fill=fg, anchor="mt")
@@ -233,7 +233,7 @@ def stats_widget(theme):
     paste_with_shadow(c, sm, (x, dy + 80 + md.height), radius=44, blur=14, offset=(0, 6), alpha=90)
     ty = dy + desk.height + 50
     for i, line in enumerate(["Small and medium sizes. The medium one adds this", "week's share in the range and the USB-C devices.",
-                              "", "Control Center: Top up to 100% and", "Charge protection, as switches (macOS 26+)."]):
+                              "", "Control Center: Charge to 100% and", "Charge protection, as switches (macOS 26+)."]):
         d.text((x - 40, ty + i * 34), line, font=font(24), fill=sub, anchor="lt")
     d.text((x - 40, H - gap), "Rendered from the app with sample values", font=font(22), fill=sub, anchor="ls")
     c.convert("RGB").save(OUT / f"stats-widget-{theme}.png", optimize=True)
@@ -242,7 +242,7 @@ def stats_widget(theme):
 # ---------------------------------------------------------------- surfing animation
 
 MODES = {
-    "sail": ("Sailing", (10, 132, 255)),
+    "sail": ("Holding", (10, 132, 255)),
     "batt": ("On battery", (142, 142, 147)),
     "charge": ("Charging", (48, 179, 87)),
     "heat": ("Heat protection", (255, 140, 0)),
@@ -251,12 +251,12 @@ MODES = {
 STORY = [
     (1.0, 92, "sail", True, "After a top-up: plugged in above 80%, the battery is held, not drained"),
     (2.0, 71, "batt", False, "Unplugged: the Mac uses the battery as usual"),
-    (1.5, 71, "sail", True, "Plugged in at 71%: sailing, the Mac runs from the adapter, no charging"),
+    (1.5, 71, "sail", True, "Plugged in at 71%: held, the Mac runs from the adapter, no charging"),
     (1.4, 57, "batt", False, "Unplugged again, down to 57%"),
     (0.8, 66, "charge", True, "Below the 60% lower limit: charging starts, up to 80%"),
     (0.6, 66, "heat", True, "Battery reaches 35 °C: charging pauses until it cools to 32 °C"),
     (0.9, 80, "charge", True, "Cool again: charging continues to 80%"),
-    (1.8, 80, "sail", True, "At 80%: sailing again until the battery drops below 60%"),
+    (1.8, 80, "sail", True, "At 80%: held again until the battery drops below 60%"),
 ]
 
 

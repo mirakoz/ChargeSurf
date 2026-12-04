@@ -40,7 +40,7 @@ d.text((x, 150), "ChargeSurf", font=font(92, "Bold"), fill=(255, 255, 255))
 d.text((x, 268), "Free battery charge limiter", font=font(44, "Semibold"), fill=(255, 255, 255))
 d.text((x, 322), "for MacBooks on macOS 27", font=font(44, "Semibold"), fill=(255, 255, 255))
 muted = (200, 228, 238)
-for i, line in enumerate(["60-80% range, sailing on adapter power",
+for i, line in enumerate(["60-80% range, held on adapter power",
                           "Heat protection, menu bar app",
                           "Open source (GPL-2.0)"]):
     d.text((x, 410 + i * 42), line, font=font(30, "Regular"), fill=muted)

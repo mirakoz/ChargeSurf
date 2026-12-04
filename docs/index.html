@@ -21,7 +21,7 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "ChargeSurf",
-  "description": "Free, open-source battery charge limiter for Apple Silicon MacBooks on macOS 27: a charge range (60-80% by default), sailing on adapter power, heat protection and a menu bar app with power, charger and USB-C device details.",
+  "description": "Free, open-source battery charge limiter for Apple Silicon MacBooks on macOS 27: a charge range (60-80% by default), holding the charge on adapter power, heat protection and a menu bar app with power, charger and USB-C device details.",
   "applicationCategory": "UtilitiesApplication",
   "operatingSystem": "macOS 27 or later (Apple Silicon MacBook)",
   "softwareVersion": "0.2.3",
@@ -45,7 +45,7 @@
     {"@type": "Question", "name": "Why did my charge limiter stop working after the macOS 27 update?",
      "acceptedAnswer": {"@type": "Answer", "text": "On macOS 27 release builds, the SMC charge-control keys that many charge limiters wrote directly are restricted to a private Apple entitlement and return kIOReturnNotPrivileged even to root. A limiter now has to use macOS's own charge limit, which is what ChargeSurf does. Check first whether your tool has an update; if you switch, quit the other tool."}},
     {"@type": "Question", "name": "Is ChargeSurf an AlDente alternative?",
-     "acceptedAnswer": {"@type": "Answer", "text": "It has a similar core (a charge range, sailing on adapter power, heat protection and a one-time top-up) in a free, open-source app. It is not a copy of AlDente and does not cover everything AlDente offers."}},
+     "acceptedAnswer": {"@type": "Answer", "text": "It has a similar core (a charge range, holding the charge on adapter power, heat protection and a one-time top-up) in a free, open-source app. It is not a copy of AlDente and does not cover everything AlDente offers."}},
     {"@type": "Question", "name": "Which Macs does ChargeSurf support?",
      "acceptedAnswer": {"@type": "Answer", "text": "Apple Silicon MacBook Air and MacBook Pro models on macOS 27 or later. It has been tested on a single Mac so far. Intel Macs and older macOS versions are not supported."}},
     {"@type": "Question", "name": "Is ChargeSurf free? Does it collect data?",
@@ -102,17 +102,20 @@
 
   <section>
     <h2>What it does</h2>
-    <img class="shot" src="images/surfing.gif" alt="How surfing works: the battery is held on adapter power, charges only below the lower limit, and pauses when it gets hot" width="960" loading="lazy">
+    <img class="shot" src="images/surfing.gif" alt="How the charge range works: the battery is held on adapter power, charges only below the lower limit, and pauses when it gets hot" width="960" loading="lazy">
     <ul>
-      <li><strong>Charge range (surfing):</strong> charges only after the battery drops below the lower limit (default 60%), then up to the upper limit (default 80%).</li>
-      <li><strong>Sailing:</strong> plugged in, the Mac runs from the adapter and the battery level is held, neither charged nor drained.</li>
+      <li><strong>Charge range:</strong> charges only after the battery drops below the lower limit (default 60%), then up to the upper limit (default 80%).</li>
+      <li><strong>Holding:</strong> plugged in, the Mac runs from the adapter and the battery level is held, neither charged nor drained.</li>
       <li><strong>Heat protection:</strong> pauses charging when the battery reaches 35 °C (adjustable) and resumes at 32 °C.</li>
-      <li><strong>Top up to 100%:</strong> one click before a trip; turns itself off at 100%.</li>
-      <li><strong>Widget and Control Center:</strong> a desktop widget with the charge, mode and surfing range, and Control Center switches for the top-up and for charge protection.</li>
-      <li><strong>Low Power Mode switch:</strong> on battery, turn macOS Low Power Mode on or off from the panel; the menu bar icon turns yellow while it is on.</li>
-      <li><strong>Menu bar app</strong> (English, Turkish, German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese; the AI-made translations welcome corrections): percentage, charging state, temperature, battery health and cycle count, time estimates, power use, charger (USB-PD) details and the devices your Mac charges over USB-C, such as an iPhone, iPad or AirPods case. The menu bar shows a mode icon or, if you prefer, text.</li>
+      <li><strong>Charge to 100%:</strong> one click before a trip; turns itself off at 100%. Or pick a time and it is full by then, charging as late as it can.</li>
+      <li><strong>Stop charging during sleep</strong> (optional): charging pauses where it is while the Mac sleeps on adapter power.</li>
+      <li><strong>Widget and Control Center:</strong> a desktop widget with the charge, mode and charge range, and Control Center switches for charging to 100% and for charge protection.</li>
+      <li><strong>Low Power Mode:</strong> a switch, and an optional rule that turns it on at a battery level you choose and off when you plug in; the menu bar icon turns yellow while it is on.</li>
+      <li><strong>Setup without Terminal:</strong> the app installs, repairs, updates and uninstalls its background service itself, with macOS's own password prompt.</li>
+      <li><strong>Shortcuts and links:</strong> <code>chargesurf://</code> links run ChargeSurf actions from the Shortcuts app or Terminal.</li>
+      <li><strong>Menu bar panel and window</strong> (English, Turkish, German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese; the AI-made translations welcome corrections): the panel shows the percentage, one line on what is happening and one button; the window has battery health and cycle count, power use, charger (USB-PD) details, history and the devices your Mac charges over USB-C, such as an iPhone, iPad or AirPods case. Settings are split into General and Advanced, as in System Settings. The menu bar shows a mode icon or, if you prefer, text.</li>
     </ul>
-    <img class="shot" src="images/states-light.png" alt="The ChargeSurf menu bar panel in four states: sailing on adapter power, on battery with time left, charging to the upper limit, and heat protection" width="1100" loading="lazy">
+    <img class="shot" src="images/states-light.png" alt="The ChargeSurf menu bar panel in four states: holding the charge on adapter power, on battery with time left, charging to the upper limit, and heat protection" width="1100" loading="lazy">
   </section>
 
   <section>
@@ -147,7 +150,7 @@ sudo ./install.sh
     <h3>Why did my charge limiter stop working after the macOS 27 update?</h3>
     <p>On macOS 27 release builds, the SMC charge-control keys that many charge limiters wrote directly are restricted to a private Apple entitlement and return <code>kIOReturnNotPrivileged</code> even to root. A limiter now has to use macOS's own charge limit, which is what ChargeSurf does. Check first whether your tool has an update; if you switch, quit the other tool.</p>
     <h3>Is ChargeSurf an AlDente alternative?</h3>
-    <p>It has a similar core (a charge range, sailing on adapter power, heat protection and a one-time top-up) in a free, open-source app. It is not a copy of AlDente and does not cover everything AlDente offers. See the <a href="vs-aldente-pro.html">feature-by-feature comparison with AlDente Pro</a>.</p>
+    <p>It has a similar core (a charge range, holding the charge on adapter power, heat protection and a one-time top-up) in a free, open-source app. It is not a copy of AlDente and does not cover everything AlDente offers. See the <a href="vs-aldente-pro.html">feature-by-feature comparison with AlDente Pro</a>.</p>
     <h3>Which Macs does it support?</h3>
     <p>Apple Silicon MacBook Air and MacBook Pro models on macOS 27 or later. So far it has been tested on a single Mac; reports from other models are welcome. Intel Macs and older macOS versions are not supported.</p>
     <h3>Is it free? Does it collect data?</h3>
