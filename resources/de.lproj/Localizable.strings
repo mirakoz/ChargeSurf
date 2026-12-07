@@ -85,7 +85,8 @@
 "%@ fast charging" = "%@ Schnellladen";
 "5 V standard" = "5 V Standard";
 "Full" = "Voll";
-"≈ %@ to full" = "≈ %@ bis voll";
+"Full around %@ (in %@)" = "Voll gegen %1$@ (in %2$@)";
+"full around %@" = "voll gegen %@";
 "Charging now" = "Lädt gerade";
 "Battery gets %@" = "Batterie erhält %@";
 "Health %@" = "Zustand %@";
@@ -263,7 +264,7 @@
 "History" = "Verlauf";
 "Icon and percentage" = "Symbol und Prozent";
 "It didn't work. Open the log in Settings > Advanced for details." = "Das hat nicht geklappt. Details im Protokoll unter Einstellungen > Erweitert.";
-"Need a full battery for a trip? Click the boat in the menu bar and choose Charge to 100%." = "Volle Batterie für eine Reise? Klicke auf das Boot in der Menüleiste und wähle „Auf 100 % laden“.";
+"Need a full battery for a trip? Click ChargeSurf in the menu bar and choose Charge to 100%." = "Volle Batterie für eine Reise? Klicke auf ChargeSurf in der Menüleiste und wähle „Auf 100 % laden“.";
 "Needs an update" = "Update nötig";
 "Not installed" = "Nicht installiert";
 "Notify me when a device is fully charged" = "Benachrichtigen, wenn ein Gerät voll geladen ist";
@@ -301,3 +302,35 @@
 "Your Mac will go back to charging normally. Your stats will be deleted. You'll be asked for your password." = "Dein Mac lädt wieder ganz normal. Deine Statistik wird gelöscht. Dein Passwort wird abgefragt.";
 "macOS is using a different charge limit. Leave Battery > Charge Limit as it is while ChargeSurf runs." = "macOS verwendet ein anderes Ladelimit. Lass „Batterie > Ladelimit“ unverändert, solange ChargeSurf läuft.";
 "Reinstall Background Service…" = "Hintergrunddienst neu installieren …";
+
+/* macOS calibration, repeating Full by, what keeps the Mac awake, low battery */
+"CALIBRATING" = "KALIBRIERUNG";
+"macOS is calibrating the battery" = "macOS kalibriert die Batterie";
+"It charges to 100% once. ChargeSurf can't stop this." = "Sie wird einmal auf 100 % geladen. ChargeSurf kann das nicht verhindern.";
+"macOS recalibrates the battery when its last measurement is a few days old, and ignores every charge limit, its own included, until the battery is full. Afterwards ChargeSurf holds the charge without draining it. Letting the Mac sleep unplugged now and then may help macOS take its measurement." = "macOS kalibriert die Batterie neu, wenn ihre letzte Messung einige Tage alt ist, und ignoriert bis zur vollen Ladung jedes Ladelimit, auch das eigene. Danach hält ChargeSurf die Ladung, ohne die Batterie zu entladen. Wenn dein Mac ab und zu ohne Netzteil im Ruhezustand ist, kann macOS seine Messung leichter vornehmen.";
+"%@ · next: %@" = "%@ · nächstes Mal: %@";
+"Once" = "Einmal";
+"Every day" = "Täglich";
+"Weekdays" = "Werktags";
+"Weekends" = "Am Wochenende";
+"Every day at %@" = "Täglich um %@";
+"Weekdays at %@" = "Werktags um %@";
+"Weekends at %@" = "Am Wochenende um %@";
+"Once, at %@" = "Einmal, um %@";
+"Repeat" = "Wiederholen";
+"On the chosen days, tops up as late as possible, so the battery is full on time but sits at 100% only briefly." = "Lädt an den gewählten Tagen so spät wie möglich, damit die Batterie rechtzeitig voll ist, aber nur kurz bei 100 % bleibt.";
+"Turn Off" = "Ausschalten";
+"Keeping your Mac awake" = "Hält deinen Mac wach";
+"Nothing is keeping your Mac awake." = "Nichts hält deinen Mac wach.";
+"Keeps the display on" = "Hält den Bildschirm an";
+"Stops the Mac from sleeping" = "Verhindert den Ruhezustand";
+"for %@" = "seit %@";
+"Apps and system services that stop your Mac from going to sleep on its own, as macOS reports them. Quitting an app you don't need lets the Mac sleep." = "Apps und Systemdienste, die verhindern, dass dein Mac von selbst in den Ruhezustand wechselt, wie macOS sie meldet. Beende eine App, die du nicht brauchst, dann kann der Mac schlafen.";
+"Notify me when the battery is low" = "Benachrichtigen, wenn die Batterie schwach ist";
+"On battery power, once each time the battery drops to that level." = "Im Batteriebetrieb, jedes Mal einmal, wenn die Batterie auf diesen Stand fällt.";
+"About %@ left. Plug in your Mac soon." = "Noch etwa %@. Schließe deinen Mac bald an.";
+"Plug in your Mac soon." = "Schließe deinen Mac bald an.";
+"Settings…" = "Einstellungen …";
+"Battery with percentage" = "Batterie mit Prozent";
+"Icon and battery" = "Symbol und Batterie";
+"Icon and battery with percentage" = "Symbol und Batterie mit Prozent";

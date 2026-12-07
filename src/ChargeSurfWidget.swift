@@ -115,7 +115,7 @@ struct Headline: View {
     let e: BatteryEntry
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Image(systemName: e.symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(e.color)
+            symbolImage(e.symbol, size: 20).font(.system(size: 17, weight: .semibold)).foregroundStyle(e.color)
                 .widgetAccentable()
             Spacer(minLength: 4)
             Text(e.percent.map(pct) ?? "–")

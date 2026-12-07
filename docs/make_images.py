@@ -183,6 +183,7 @@ def power(theme, name="power", title="Power and charger", notes=None):
         (330, "Average use", ["Last hour and last 12 hours, from macOS's", "own energy counters, with a 12-hour chart."]),
         (900, "Charger checks", ["USB-PD voltage, headroom for your peak use,", "voltage steadiness and brand information.",
                                   "They cannot test safety or build quality."]),
+        (1140, "Keeping your Mac awake", ["Apps and services that stop the Mac", "from sleeping, as macOS reports them."]),
     ]
     x0 = gap * 2 + p.width
     for y, title, lines in notes:
@@ -199,7 +200,7 @@ def power(theme, name="power", title="Power and charger", notes=None):
 def devices(theme):
     power(theme, "devices", "Devices", [
         (150, "Power out", ["What the Mac gives out over USB-C,", "port by port, every minute."]),
-        (310, "iPhone and iPad", ["Charge level, time to full, power into", "the battery, battery health and cycles.",
+        (310, "iPhone and iPad", ["Charge level, when it will be full, power", "into the battery, battery health, cycles.",
                                   "Needs Trust This Computer on the device."]),
         (500, "Accessories", ["Adapters and hubs are shown,", "but not counted as charging."]),
         (690, "AirPods", ["Case, left and right levels while the", "AirPods are connected to this Mac."]),

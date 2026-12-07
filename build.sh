@@ -18,7 +18,7 @@ echo "== ChargeSurf.app"
 APP=build/ChargeSurf.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-swiftc -O -parse-as-library -target arm64-apple-macos15 src/ChargeSurfApp.swift src/Shared.swift -o "$APP/Contents/MacOS/ChargeSurf"
+swiftc -O -parse-as-library -target arm64-apple-macos15 src/ChargeSurfApp.swift src/ChargeEstimate.swift src/Shared.swift -o "$APP/Contents/MacOS/ChargeSurf"
 cp -R resources/*.lproj "$APP/Contents/Resources/"
 cp resources/ChargeSurf.icns "$APP/Contents/Resources/"   # rebuilt by docs/icon/make-icon.sh
 # The background service and its installer, so the app can set it up, update it or remove it

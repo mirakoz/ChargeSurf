@@ -8,6 +8,8 @@ APP=build/ChargeSurf.app/Contents/MacOS/ChargeSurf
 SHOTS=$(mktemp -d)
 trap 'rm -rf "${SHOTS:?}"' EXIT
 LOC="-AppleLanguages (en) -AppleLocale en_US -display.temperatureUnit c"   # English text, decimal points, °C
+# The menu bar as the README shows it, whatever this Mac's own choice: status word and percentage, with times.
+LOC="$LOC -menubar.style text -menubar.icon 1 -menubar.percent 1 -menubar.timeOnBattery 1 -menubar.timeCharging 1"
 for theme in light dark; do
   flag=""; [ "$theme" = dark ] && flag=--dark
   for demo in sailing charging heat battery; do

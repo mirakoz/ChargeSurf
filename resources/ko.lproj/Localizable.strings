@@ -85,7 +85,8 @@
 "%@ fast charging" = "%@ 고속 충전";
 "5 V standard" = "5 V 표준";
 "Full" = "충전 완료";
-"≈ %@ to full" = "완충까지 ≈ %@";
+"Full around %@ (in %@)" = "%1$@쯤 완충 (%2$@ 남음)";
+"full around %@" = "%@쯤 완충";
 "Charging now" = "충전 중";
 "Battery gets %@" = "배터리로 %@";
 "Health %@" = "성능 상태 %@";
@@ -263,7 +264,7 @@
 "History" = "기록";
 "Icon and percentage" = "아이콘과 퍼센트";
 "It didn't work. Open the log in Settings > Advanced for details." = "실패했어요. 자세한 내용은 설정 > 고급에서 로그를 여세요.";
-"Need a full battery for a trip? Click the boat in the menu bar and choose Charge to 100%." = "여행 전에 완충이 필요하세요? 메뉴 막대의 보트를 클릭하고 100%까지 충전을 선택하세요.";
+"Need a full battery for a trip? Click ChargeSurf in the menu bar and choose Charge to 100%." = "여행 전에 완충이 필요하세요? 메뉴 막대의 ChargeSurf를 클릭하고 100%까지 충전을 선택하세요.";
 "Needs an update" = "업데이트 필요";
 "Not installed" = "설치 안 됨";
 "Notify me when a device is fully charged" = "기기 충전이 끝나면 알림";
@@ -301,3 +302,35 @@
 "Your Mac will go back to charging normally. Your stats will be deleted. You'll be asked for your password." = "Mac이 원래대로 충전해요. 통계가 삭제돼요. 암호를 물어봐요.";
 "macOS is using a different charge limit. Leave Battery > Charge Limit as it is while ChargeSurf runs." = "macOS가 다른 충전 한도를 쓰고 있어요. ChargeSurf가 실행되는 동안 배터리 > 충전 한도를 바꾸지 마세요.";
 "Reinstall Background Service…" = "백그라운드 서비스 다시 설치…";
+
+/* macOS calibration, repeating Full by, what keeps the Mac awake, low battery */
+"CALIBRATING" = "보정 중";
+"macOS is calibrating the battery" = "macOS가 배터리를 보정하는 중";
+"It charges to 100% once. ChargeSurf can't stop this." = "한 번 100%까지 충전해요. ChargeSurf는 이를 멈출 수 없어요.";
+"macOS recalibrates the battery when its last measurement is a few days old, and ignores every charge limit, its own included, until the battery is full. Afterwards ChargeSurf holds the charge without draining it. Letting the Mac sleep unplugged now and then may help macOS take its measurement." = "macOS는 마지막 측정이 며칠 지나면 배터리를 다시 보정하고, 완충될 때까지 자체 한도를 포함한 모든 충전 한도를 무시해요. 그 후 ChargeSurf는 배터리를 방전하지 않고 충전량을 유지해요. 가끔 전원을 뽑은 채 Mac을 잠자기 상태로 두면 macOS가 측정하는 데 도움이 될 수 있어요.";
+"%@ · next: %@" = "%@ · 다음: %@";
+"Once" = "한 번";
+"Every day" = "매일";
+"Weekdays" = "주중";
+"Weekends" = "주말";
+"Every day at %@" = "매일 %@";
+"Weekdays at %@" = "주중 %@";
+"Weekends at %@" = "주말 %@";
+"Once, at %@" = "한 번, %@";
+"Repeat" = "반복";
+"On the chosen days, tops up as late as possible, so the battery is full on time but sits at 100% only briefly." = "선택한 요일에 가능한 한 늦게 충전을 시작해서, 제시간에 완충되지만 100%에는 잠깐만 머물러요.";
+"Turn Off" = "끄기";
+"Keeping your Mac awake" = "Mac을 깨어 있게 하는 항목";
+"Nothing is keeping your Mac awake." = "Mac을 깨어 있게 하는 항목이 없어요.";
+"Keeps the display on" = "디스플레이를 켜 두고 있어요";
+"Stops the Mac from sleeping" = "Mac의 잠자기를 막고 있어요";
+"for %@" = "%@째";
+"Apps and system services that stop your Mac from going to sleep on its own, as macOS reports them. Quitting an app you don't need lets the Mac sleep." = "macOS가 알려 주는, Mac이 스스로 잠자기에 들어가지 못하게 하는 앱과 시스템 서비스예요. 필요 없는 앱을 종료하면 Mac이 잠자기에 들어갈 수 있어요.";
+"Notify me when the battery is low" = "배터리가 부족하면 알림";
+"On battery power, once each time the battery drops to that level." = "배터리 사용 중 배터리가 이 수준까지 내려갈 때마다 한 번 알려요.";
+"About %@ left. Plug in your Mac soon." = "약 %@ 남았어요. 곧 Mac을 전원에 연결하세요.";
+"Plug in your Mac soon." = "곧 Mac을 전원에 연결하세요.";
+"Settings…" = "설정…";
+"Battery with percentage" = "배터리(퍼센트 포함)";
+"Icon and battery" = "아이콘과 배터리";
+"Icon and battery with percentage" = "아이콘과 배터리(퍼센트 포함)";

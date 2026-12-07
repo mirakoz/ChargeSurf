@@ -84,7 +84,7 @@
 <body>
 <header>
   <div class="wrap">
-    <img src="images/icon.png" alt="ChargeSurf icon: a battery whose charge is a green sea, with a sailboat on it" width="128" height="128">
+    <img src="images/icon.png" alt="ChargeSurf icon: on a night sky, a glowing sun, an orbit around it and a solar sail at the orbit's end" width="128" height="128">
     <div>
       <h1>ChargeSurf: free battery charge limiter for MacBooks on macOS 27</h1>
       <p>Keep your MacBook Air or MacBook Pro battery between 60-80% (or any range you choose) to reduce battery wear. ChargeSurf holds the charge on adapter power, pauses charging when the battery is hot and lives in your menu bar.</p>
@@ -107,13 +107,15 @@
       <li><strong>Charge range:</strong> charges only after the battery drops below the lower limit (default 60%), then up to the upper limit (default 80%).</li>
       <li><strong>Holding:</strong> plugged in, the Mac runs from the adapter and the battery level is held, neither charged nor drained.</li>
       <li><strong>Heat protection:</strong> pauses charging when the battery reaches 35 °C (adjustable) and resumes at 32 °C.</li>
-      <li><strong>Charge to 100%:</strong> one click before a trip; turns itself off at 100%. Or pick a time and it is full by then, charging as late as it can.</li>
+      <li><strong>Charge to 100%:</strong> one click before a trip; turns itself off at 100%. Or pick a time and it is full by then, charging as late as it can, once or every day, on weekdays or at weekends.</li>
+      <li><strong>macOS calibration, explained:</strong> macOS 27 sometimes charges to 100% on its own to recalibrate the battery and ignores every charge limit meanwhile. ChargeSurf cannot stop it, but says so in the panel and holds the battery afterwards instead of draining it.</li>
       <li><strong>Stop charging during sleep</strong> (optional): charging pauses where it is while the Mac sleeps on adapter power.</li>
       <li><strong>Widget and Control Center:</strong> a desktop widget with the charge, mode and charge range, and Control Center switches for charging to 100% and for charge protection.</li>
-      <li><strong>Low Power Mode:</strong> a switch, and an optional rule that turns it on at a battery level you choose and off when you plug in; the menu bar icon turns yellow while it is on.</li>
+      <li><strong>Low Power Mode:</strong> an optional rule that turns it on at a battery level you choose and off when you plug in; the menu bar icon turns yellow while it is on.</li>
+      <li><strong>Low battery notification</strong> (optional): a notification on battery at the level you choose.</li>
       <li><strong>Setup without Terminal:</strong> the app installs, repairs, updates and uninstalls its background service itself, with macOS's own password prompt.</li>
       <li><strong>Shortcuts and links:</strong> <code>chargesurf://</code> links run ChargeSurf actions from the Shortcuts app or Terminal.</li>
-      <li><strong>Menu bar panel and window</strong> (English, Turkish, German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese; the AI-made translations welcome corrections): the panel shows the percentage, one line on what is happening and one button; the window has battery health and cycle count, power use, charger (USB-PD) details, history and the devices your Mac charges over USB-C, such as an iPhone, iPad or AirPods case. Settings are split into General and Advanced, as in System Settings. The menu bar shows a mode icon or, if you prefer, text.</li>
+      <li><strong>Menu bar panel and window</strong> (English, Turkish, German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese; the AI-made translations welcome corrections): the panel shows the percentage, one line on what is happening and one button; the window has battery health and cycle count, power use, charger (USB-PD) details, what keeps the Mac awake, history and the devices your Mac charges over USB-C, such as an iPhone, iPad or AirPods case. Settings are split into General and Advanced, as in System Settings. The menu bar shows a mode icon or, if you prefer, text.</li>
     </ul>
     <img class="shot" src="images/states-light.png" alt="The ChargeSurf menu bar panel in four states: holding the charge on adapter power, on battery with time left, charging to the upper limit, and heat protection" width="1100" loading="lazy">
   </section>
@@ -160,7 +162,7 @@ sudo ./install.sh
 
   <section lang="tr">
     <h2>Türkçe</h2>
-    <p>ChargeSurf, macOS 27 çalıştıran Apple Silicon MacBook Air ve MacBook Pro'lar için ücretsiz ve açık kaynak bir şarj sınırlayıcı. Pil ömrünü korumak için şarjı seçtiğiniz aralıkta tutar (varsayılan %60-80), prizdeyken pili ne doldurur ne boşaltır, batarya ısınınca şarjı durdurur. Menü çubuğu uygulaması Türkçe ve İngilizce. Kurulum ve ayrıntılar <a href="https://github.com/mirakoz/ChargeSurf#türkçe">GitHub sayfasında</a>.</p>
+    <p>ChargeSurf, macOS 27 çalıştıran Apple Silicon MacBook Air ve MacBook Pro'lar için ücretsiz ve açık kaynak bir şarj sınırlayıcı. Pil ömrünü korumak için şarjı seçtiğiniz aralıkta tutar (varsayılan %60-80), prizdeyken pili ne doldurur ne boşaltır, batarya ısınınca şarjı durdurur. İstediğiniz saatte bir kez ya da her gün dolu olmasını sağlar; macOS pili kalibre etmek için %100'e şarj ettiğinde bunu söyler ve sonrasında pili boşaltmadan tutar. Menü çubuğu uygulaması Türkçe dahil 10 dilde. Kurulum ve ayrıntılar <a href="https://github.com/mirakoz/ChargeSurf#türkçe">GitHub sayfasında</a>.</p>
   </section>
 </main>
 <footer class="wrap">

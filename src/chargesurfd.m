@@ -36,6 +36,12 @@
 // Automatic Low Power Mode (low_power_below=N): on battery at or below N%, Low Power Mode
 // is turned on; it is turned off again on adapter power, if ChargeSurf turned it on.
 //
+// macOS calibration: macOS 27 sometimes charges to 100% on its own to recalibrate the battery
+// gauge and ignores every charge limit while it does. The daemon reports it (macos_calibration=1
+// in the status file) and lets the limit follow the charge up, so the battery is held afterwards.
+//
+// The log is kept under 1 MB (the older half is dropped).
+//
 // Usage (root): chargesurfd run | status | reset
 
 #import <Foundation/Foundation.h>
@@ -54,6 +60,8 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include "smc.h"
 
@@ -78,7 +86,32 @@ enum { MODE_CHARGE, MODE_SAIL };
 static volatile sig_atomic_t stop_requested = 0;
 static void on_signal(int s) { (void)s; stop_requested = 1; }
 
+// Keeps the log small: past LOG_MAX bytes, the older half is dropped (at a line break).
+#define LOG_MAX (1024 * 1024)
+static void log_trim(void) {
+    struct stat st;
+    if (stat(LOG_PATH, &st) || st.st_size <= LOG_MAX) return;
+    FILE *f = fopen(LOG_PATH, "r"); if (!f) return;
+    long keep = LOG_MAX / 2;
+    char *buf = malloc((size_t)keep + 1);
+    if (!buf) { fclose(f); return; }
+    fseek(f, -keep, SEEK_END);
+    size_t n = fread(buf, 1, (size_t)keep, f); fclose(f);
+    buf[n] = 0;
+    char *start = memchr(buf, '\n', n);
+    start = start ? start + 1 : buf;
+    FILE *w = fopen(LOG_PATH, "w");
+    if (w) {
+        char t[32]; time_t now = time(NULL);
+        strftime(t, sizeof t, "%Y-%m-%d %H:%M:%S", localtime(&now));
+        fprintf(w, "%s  (log trimmed: older lines removed to keep it under %d KB)\n", t, LOG_MAX / 1024);
+        fwrite(start, 1, n - (size_t)(start - buf), w); fclose(w);
+    }
+    free(buf);
+}
+
 static void log_msg(const char *fmt, ...) {
+    log_trim();
     FILE *f = fopen(LOG_PATH, "a"); if (!f) f = stderr;
     char t[32]; time_t now = time(NULL);
     strftime(t, sizeof t, "%Y-%m-%d %H:%M:%S", localtime(&now));
@@ -334,6 +367,50 @@ static int wake_schedule(long when, int cancel) {
     return 0;
 }
 
+// ---- macOS battery calibration --------------------------------------------------------
+//
+// macOS 27 recalibrates the battery gauge on its own: when its resting measurement of the
+// battery (DOD0) has not changed for about three days, powerd asks for a full charge, and
+// while it does PowerUIAgent ignores every charge limit (its own one included) until the
+// battery is full. ChargeSurf cannot stop this; it notices it, says so, and makes sure the
+// limit follows the charge upward, so nothing is drained back afterwards.
+// Signals: powerd's lastFullChargeReq in its gauging preferences (written about hourly), and
+// PowerUIAgent's log ("ChargingUpForGauging", "Battery mitigations are in place, MCL will be
+// ignored"), read only while the battery charges past the limit, at most every 5 minutes.
+#define GAUGING_PATH "/private/var/root/Library/Preferences/com.apple.powerd.batterygauging.plist"
+
+static int find_true_flag(id o, NSString *key, int depth) {
+    if (depth > 6) return 0;
+    if ([o isKindOfClass:NSDictionary.class]) {
+        for (id k in (NSDictionary *)o) {
+            id v = ((NSDictionary *)o)[k];
+            if ([k isEqual:key] && [v respondsToSelector:@selector(boolValue)] && [v boolValue]) return 1;
+            if (find_true_flag(v, key, depth + 1)) return 1;
+        }
+    } else if ([o isKindOfClass:NSArray.class]) {
+        for (id v in (NSArray *)o) if (find_true_flag(v, key, depth + 1)) return 1;
+    }
+    return 0;
+}
+
+// 1: macOS asks for a full charge, 0: no, -1: unreadable.
+static int calibration_requested(void) {
+    NSDictionary *d = [NSDictionary dictionaryWithContentsOfFile:@GAUGING_PATH];
+    if (!d) return -1;
+    return find_true_flag(d, @"lastFullChargeReq", 0);
+}
+
+// 1 if PowerUIAgent logged that it charges up for gauging in the last 10 minutes.
+static int calibration_in_log(void) {
+    FILE *p = popen("/usr/bin/log show --last 10m --style compact --predicate 'process == \"PowerUIAgent\"' 2>/dev/null", "r");
+    if (!p) return 0;
+    char line[1024]; int hit = 0;
+    while (fgets(line, sizeof line, p))
+        if (strstr(line, "ChargingUpForGauging") || strstr(line, "MCL will be ignored")) hit = 1;
+    pclose(p);
+    return hit;
+}
+
 // ---- Sleep ---------------------------------------------------------------------------
 
 // The main loop and the sleep handler both change the macOS limit; one at a time.
@@ -381,7 +458,7 @@ static void *power_thread(void *arg) {
 
 // ---- Daemon -------------------------------------------------------------------------
 
-static void status_write(int pct, int ac, double t, const char *mode, int target, int registered, const Config *c) {
+static void status_write(int pct, int ac, double t, const char *mode, int target, int registered, const Config *c, int calibrating) {
     FILE *f = fopen(STATUS_PATH ".tmp", "w"); if (!f) return;
     char z[32]; time_t now = time(NULL);
     strftime(z, sizeof z, "%Y-%m-%d %H:%M:%S", localtime(&now));
@@ -390,7 +467,8 @@ static void status_write(int pct, int ac, double t, const char *mode, int target
     fprintf(f, "lower=%d\nupper=%d\nheat_protection=%d\nheat_stop=%.1f\nheat_resume=%.1f\nfull_charge=%d\ndisabled=%d\n",
             c->lower, c->upper, c->heat_enabled, c->heat_stop, c->heat_resume, c->full_charge, c->disabled);
     fprintf(f, "full_charge_at=%ld\nschedule=1\n", c->full_charge_at);   // schedule=1: this daemon knows full_charge_at
-    fprintf(f, "sleep_stop=%d\nlow_power_below=%d\nfeatures=2\n", c->sleep_stop, c->low_power_below);   // features=2: sleep and auto Low Power Mode
+    // features=2: sleep and auto Low Power Mode; 3: macOS calibration (macos_calibration) and log trimming
+    fprintf(f, "sleep_stop=%d\nlow_power_below=%d\nmacos_calibration=%d\nfeatures=3\n", c->sleep_stop, c->low_power_below, calibrating);
     fclose(f);
     rename(STATUS_PATH ".tmp", STATUS_PATH);
 }
@@ -422,6 +500,8 @@ static int run_daemon(void) {
     long wake_at = 0;                       // the wake this daemon scheduled, 0 = none
     IOPMAssertionID awake = kIOPMNullAssertionID;
     int lp_auto = 0;                        // Low Power Mode was turned on by low_power_below
+    int calibrating = 0, prev_target = 100; // macOS calibration in progress; last target applied
+    time_t last_log_check = 0, log_hit_at = 0;
     pthread_t pt; if (!pthread_create(&pt, NULL, power_thread, NULL)) pthread_detach(pt);
     log_msg("started: percent=%d adapter=%d mode=%s%s%s", pct, ac, mode == MODE_CHARGE ? "charging" : "sailing",
             c.full_charge ? " +full_charge" : "", c.disabled ? " +disabled" : "");
@@ -456,6 +536,23 @@ static int run_daemon(void) {
         }
         if (battery_read(&pct, &ac, &charging)) { sleep(c.interval); continue; }
         double t = battery_temp();
+
+        // macOS battery calibration: charging at or past the upper limit while macOS asks for a
+        // full charge (or says so in its log) means macOS ignores the limit until the battery is full.
+        int req = calibration_requested();
+        if (ac && charging && pct > prev_target && !c.full_charge && !c.disabled && time(NULL) - last_log_check >= 300) {
+            last_log_check = time(NULL);
+            if (calibration_in_log()) log_hit_at = time(NULL);
+        }
+        int evidence = req == 1 || (log_hit_at && time(NULL) - log_hit_at < 900);
+        int cal = evidence && ac && charging && pct < 100 && !c.full_charge && !c.disabled
+                  && (pct >= c.upper || mode == MODE_SAIL);
+        if (cal != calibrating) {
+            if (cal) log_msg("macOS battery calibration: macOS charges to 100%% and ignores charge limits until full (percent=%d, %s)",
+                             pct, req == 1 ? "full charge requested" : "PowerUIAgent log");
+            else log_msg("macOS battery calibration over at %d%%", pct);
+            calibrating = cal;
+        }
 
         // Automatic Low Power Mode. Only undo what ChargeSurf turned on itself.
         if (c.low_power_below > 0 && !ac && pct <= c.low_power_below && !lp_auto) {
@@ -492,6 +589,8 @@ static int run_daemon(void) {
                 sail_target = CEIL_OF(pct);   // macOS applied the limit late: follow, don't drain
                 log_msg("sail target raised to %d%% (macOS applied the limit late)", sail_target);
             }
+            // macOS calibration charges past the limit: follow it up, so it is held, not drained, afterwards.
+            if (calibrating && pct > sail_target) sail_target = CEIL_OF(pct);
             if (sail_target > CEIL_OF(pct)) sail_target = CEIL_OF(pct);   // follow the battery down
             if (sail_target > 100) sail_target = 100;   // 100 = release the limit (macOS limits stop at 99)
             if (sail_target < c.lower) sail_target = c.lower;
@@ -551,7 +650,8 @@ static int run_daemon(void) {
 
         const char *mode_name = c.disabled ? "disabled" : hot ? "heat_protection" : c.full_charge ? "full_charge"
                               : mode == MODE_CHARGE ? "charging" : "sailing";
-        status_write(pct, ac, t, mode_name, target, registered, &c);
+        status_write(pct, ac, t, mode_name, target, registered, &c, calibrating);
+        prev_target = target;
         // The top-up limit is applied now; let the Mac sleep again (charging continues in sleep).
         if (awake != kIOPMNullAssertionID) { IOPMAssertionRelease(awake); awake = kIOPMNullAssertionID; }
         if (time(NULL) - last_summary >= 1800) {

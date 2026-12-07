@@ -85,7 +85,8 @@
 "%@ fast charging" = "Быстрая зарядка %@";
 "5 V standard" = "Стандартные 5 V";
 "Full" = "Заряжено";
-"≈ %@ to full" = "≈ %@ до полного заряда";
+"Full around %@ (in %@)" = "Зарядится к %1$@ (через %2$@)";
+"full around %@" = "зарядится к %@";
 "Charging now" = "Заряжается";
 "Battery gets %@" = "В аккумулятор идет %@";
 "Health %@" = "Емкость %@";
@@ -263,7 +264,7 @@
 "History" = "История";
 "Icon and percentage" = "Значок и проценты";
 "It didn't work. Open the log in Settings > Advanced for details." = "Не получилось. Подробности в журнале: Настройки > Дополнительно.";
-"Need a full battery for a trip? Click the boat in the menu bar and choose Charge to 100%." = "Нужен полный аккумулятор в дорогу? Нажмите на кораблик в строке меню и выберите «Зарядить до 100 %».";
+"Need a full battery for a trip? Click ChargeSurf in the menu bar and choose Charge to 100%." = "Нужен полный аккумулятор в дорогу? Нажмите на ChargeSurf в строке меню и выберите «Зарядить до 100 %».";
 "Needs an update" = "Нужно обновление";
 "Not installed" = "Не установлена";
 "Notify me when a device is fully charged" = "Сообщать, когда устройство заряжено";
@@ -301,3 +302,35 @@
 "Your Mac will go back to charging normally. Your stats will be deleted. You'll be asked for your password." = "Mac снова будет заряжаться как обычно. Статистика будет удалена. Будет запрошен пароль.";
 "macOS is using a different charge limit. Leave Battery > Charge Limit as it is while ChargeSurf runs." = "macOS использует другой предел заряда. Не меняйте «Аккумулятор > Предел заряда», пока работает ChargeSurf.";
 "Reinstall Background Service…" = "Переустановить фоновую службу…";
+
+/* macOS calibration, repeating Full by, what keeps the Mac awake, low battery */
+"CALIBRATING" = "КАЛИБРОВКА";
+"macOS is calibrating the battery" = "macOS калибрует аккумулятор";
+"It charges to 100% once. ChargeSurf can't stop this." = "Он один раз зарядится до 100 %. ChargeSurf не может этому помешать.";
+"macOS recalibrates the battery when its last measurement is a few days old, and ignores every charge limit, its own included, until the battery is full. Afterwards ChargeSurf holds the charge without draining it. Letting the Mac sleep unplugged now and then may help macOS take its measurement." = "macOS заново калибрует аккумулятор, когда его последнему измерению несколько дней, и до полной зарядки игнорирует любые ограничения заряда, включая собственное. После этого ChargeSurf удерживает заряд, не разряжая аккумулятор. Иногда оставляйте Mac в режиме сна без зарядки: это может помочь macOS сделать измерение.";
+"%@ · next: %@" = "%@ · в следующий раз: %@";
+"Once" = "Один раз";
+"Every day" = "Каждый день";
+"Weekdays" = "По будням";
+"Weekends" = "По выходным";
+"Every day at %@" = "Каждый день в %@";
+"Weekdays at %@" = "По будням в %@";
+"Weekends at %@" = "По выходным в %@";
+"Once, at %@" = "Один раз, в %@";
+"Repeat" = "Повтор";
+"On the chosen days, tops up as late as possible, so the battery is full on time but sits at 100% only briefly." = "В выбранные дни заряжает как можно позже, чтобы аккумулятор был полон вовремя, но недолго оставался на 100 %.";
+"Turn Off" = "Выключить";
+"Keeping your Mac awake" = "Что не даёт Mac уснуть";
+"Nothing is keeping your Mac awake." = "Ничто не мешает Mac уснуть.";
+"Keeps the display on" = "Не даёт выключить экран";
+"Stops the Mac from sleeping" = "Не даёт Mac уснуть";
+"for %@" = "%@";
+"Apps and system services that stop your Mac from going to sleep on its own, as macOS reports them. Quitting an app you don't need lets the Mac sleep." = "Приложения и системные службы, которые не дают Mac самому перейти в режим сна, по данным macOS. Если закрыть ненужное приложение, Mac сможет уснуть.";
+"Notify me when the battery is low" = "Уведомлять о низком заряде";
+"On battery power, once each time the battery drops to that level." = "При работе от аккумулятора, один раз при каждом снижении заряда до этого уровня.";
+"About %@ left. Plug in your Mac soon." = "Осталось около %@. Скоро подключите Mac к зарядке.";
+"Plug in your Mac soon." = "Скоро подключите Mac к зарядке.";
+"Settings…" = "Настройки…";
+"Battery with percentage" = "Аккумулятор с процентами";
+"Icon and battery" = "Значок и аккумулятор";
+"Icon and battery with percentage" = "Значок и аккумулятор с процентами";

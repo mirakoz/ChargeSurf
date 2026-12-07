@@ -43,7 +43,7 @@ func daemonIsAlive(_ status: [String: String], interval: Int) -> Bool {
 enum Mode {
     static func symbol(_ mode: String) -> String {
         switch mode {
-        case "sailing": return "sailboat.fill"
+        case "sailing": return SailMark.name
         case "charging": return "bolt.fill"
         case "heat_protection": return "thermometer.high"
         case "full_charge": return "battery.100percent.bolt"
@@ -114,4 +114,67 @@ struct Wave: Shape {
         p.closeSubpath()
         return p
     }
+}
+
+// MARK: - ChargeSurf's mark
+
+/// ChargeSurf's own mark, used where the sailboat used to be: a sun, an orbit that thickens as
+/// it goes round, and a four-panel solar sail at its end. Not an SF Symbol, so it is drawn here
+/// and handed to SwiftUI as a template image that takes the surrounding color.
+enum SailMark {
+    /// The name the mode vocabulary uses for it, in place of an SF Symbol name.
+    static let name = "chargesurf.mark"
+
+    /// The mark in an 18x18 box, y up.
+    static let path: CGPath = {
+        let p = CGMutablePath()
+        let sun = CGPoint(x: 7.4, y: 7.0)
+        func polar(_ r: CGFloat, _ deg: CGFloat) -> CGPoint {
+            CGPoint(x: sun.x + r * cos(deg * .pi / 180), y: sun.y + r * sin(deg * .pi / 180))
+        }
+        p.addEllipse(in: CGRect(x: sun.x - 3, y: sun.y - 3, width: 6, height: 6))
+        // The orbit: from 82° round to 356°, 0.5 wide at the start and 2.4 at the end.
+        let n = 60, a0: CGFloat = 82, a1: CGFloat = 356, r: CGFloat = 6.3
+        var outer: [CGPoint] = [], inner: [CGPoint] = []
+        for i in 0...n {
+            let t = CGFloat(i) / CGFloat(n), a = a0 + (a1 - a0) * t, w = 0.5 + 1.9 * t
+            outer.append(polar(r + w / 2, a)); inner.append(polar(r - w / 2, a))
+        }
+        p.addLines(between: outer + inner.reversed()); p.closeSubpath()
+        p.addEllipse(in: CGRect(x: polar(r, a0).x - 0.25, y: polar(r, a0).y - 0.25, width: 0.5, height: 0.5))
+        // The sail: a square on its corner, split into four panels by thin gaps along its booms.
+        let c = polar(7.3, 40), size: CGFloat = 4.2, rot: CGFloat = 40, g: CGFloat = 0.39
+        let corners = (0..<4).map { i -> CGPoint in
+            let a = (rot + CGFloat(i) * 90) * .pi / 180
+            return CGPoint(x: c.x + size * sin(a), y: c.y + size * cos(a))
+        }
+        for i in 0..<4 {
+            let u = corners[i], v = corners[(i + 1) % 4]
+            let mid = CGPoint(x: (u.x + v.x) / 2 - c.x, y: (u.y + v.y) / 2 - c.y)
+            let len = (mid.x * mid.x + mid.y * mid.y).squareRoot()
+            let d = CGPoint(x: mid.x / len * g, y: mid.y / len * g)
+            p.addLines(between: [c, u, v].map { CGPoint(x: $0.x + d.x, y: $0.y + d.y) }); p.closeSubpath()
+        }
+        return p
+    }()
+
+    /// The mark as a size x size point image; a template unless a color is given.
+    static func image(size: CGFloat, color: NSColor? = nil) -> NSImage {
+        let img = NSImage(size: NSSize(width: size, height: size), flipped: false) { _ in
+            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
+            ctx.scaleBy(x: size / 18, y: size / 18)
+            ctx.addPath(path)
+            ctx.setFillColor((color ?? .black).cgColor)
+            ctx.fillPath()
+            return true
+        }
+        img.isTemplate = color == nil
+        img.accessibilityDescription = "ChargeSurf"
+        return img
+    }
+}
+
+/// An icon by name: an SF Symbol, or ChargeSurf's mark at `size` points (SF Symbols follow the font).
+func symbolImage(_ name: String, size: CGFloat) -> Image {
+    name == SailMark.name ? Image(nsImage: SailMark.image(size: size)).renderingMode(.template) : Image(systemName: name)
 }

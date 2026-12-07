@@ -97,7 +97,8 @@
 "%@ fast charging" = "%@ 快充";
 "5 V standard" = "5 V 标准";
 "Full" = "已充满";
-"≈ %@ to full" = "约 %@ 充满";
+"Full around %@ (in %@)" = "约 %1$@ 充满（还需 %2$@）";
+"full around %@" = "约 %@ 充满";
 "Charging now" = "正在充电";
 "Battery gets %@" = "电池输入 %@";
 "Health %@" = "健康度 %@";
@@ -276,7 +277,7 @@
 "History" = "历史";
 "Icon and percentage" = "图标和百分比";
 "It didn't work. Open the log in Settings > Advanced for details." = "未成功。请在设置 > 高级中打开日志查看详情。";
-"Need a full battery for a trip? Click the boat in the menu bar and choose Charge to 100%." = "出行需要满电？点按菜单栏中的小船，选择“充电至 100%”。";
+"Need a full battery for a trip? Click ChargeSurf in the menu bar and choose Charge to 100%." = "出行需要满电？点按菜单栏中的 ChargeSurf，选择“充电至 100%”。";
 "Needs an update" = "需要更新";
 "Not installed" = "未安装";
 "Notify me when a device is fully charged" = "设备充满时通知我";
@@ -314,3 +315,35 @@
 "Your Mac will go back to charging normally. Your stats will be deleted. You'll be asked for your password." = "Mac 将恢复正常充电。你的统计数据会被删除。需要输入密码。";
 "macOS is using a different charge limit. Leave Battery > Charge Limit as it is while ChargeSurf runs." = "macOS 正在使用另一个充电上限。ChargeSurf 运行时请不要更改“电池 > 充电上限”。";
 "Reinstall Background Service…" = "重新安装后台服务…";
+
+/* macOS calibration, repeating Full by, what keeps the Mac awake, low battery */
+"CALIBRATING" = "校准中";
+"macOS is calibrating the battery" = "macOS 正在校准电池";
+"It charges to 100% once. ChargeSurf can't stop this." = "会充电至 100% 一次。ChargeSurf 无法阻止。";
+"macOS recalibrates the battery when its last measurement is a few days old, and ignores every charge limit, its own included, until the battery is full. Afterwards ChargeSurf holds the charge without draining it. Letting the Mac sleep unplugged now and then may help macOS take its measurement." = "当电池的上次测量已过去几天时，macOS 会重新校准电池，并在充满之前忽略所有充电上限，包括它自己的上限。之后 ChargeSurf 会保持电量而不放电。偶尔让 Mac 在断开电源的情况下睡眠，可能有助于 macOS 完成测量。";
+"%@ · next: %@" = "%@ · 下次：%@";
+"Once" = "仅一次";
+"Every day" = "每天";
+"Weekdays" = "工作日";
+"Weekends" = "周末";
+"Every day at %@" = "每天 %@";
+"Weekdays at %@" = "工作日 %@";
+"Weekends at %@" = "周末 %@";
+"Once, at %@" = "仅一次，%@";
+"Repeat" = "重复";
+"On the chosen days, tops up as late as possible, so the battery is full on time but sits at 100% only briefly." = "在所选日期尽可能晚地开始充电，按时充满，但在 100% 停留的时间很短。";
+"Turn Off" = "关闭";
+"Keeping your Mac awake" = "让你的 Mac 保持唤醒的项目";
+"Nothing is keeping your Mac awake." = "没有任何项目让你的 Mac 保持唤醒。";
+"Keeps the display on" = "保持显示器开启";
+"Stops the Mac from sleeping" = "阻止 Mac 睡眠";
+"for %@" = "已持续 %@";
+"Apps and system services that stop your Mac from going to sleep on its own, as macOS reports them. Quitting an app you don't need lets the Mac sleep." = "根据 macOS 的报告，阻止 Mac 自动进入睡眠的应用和系统服务。退出不需要的应用后，Mac 就能进入睡眠。";
+"Notify me when the battery is low" = "电池电量低时通知我";
+"On battery power, once each time the battery drops to that level." = "使用电池时，每次电量降到该水平时通知一次。";
+"About %@ left. Plug in your Mac soon." = "大约还剩 %@。请尽快为 Mac 接通电源。";
+"Plug in your Mac soon." = "请尽快为 Mac 接通电源。";
+"Settings…" = "设置…";
+"Battery with percentage" = "电池(带百分比)";
+"Icon and battery" = "图标和电池";
+"Icon and battery with percentage" = "图标和电池(带百分比)";

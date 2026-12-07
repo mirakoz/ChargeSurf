@@ -85,7 +85,8 @@
 "%@ fast charging" = "%@ 高速充電";
 "5 V standard" = "5 V 標準";
 "Full" = "充電完了";
-"≈ %@ to full" = "フル充電まで ≈ %@";
+"Full around %@ (in %@)" = "%1$@ ごろ満充電（あと %2$@）";
+"full around %@" = "%@ ごろ満充電";
 "Charging now" = "充電中";
 "Battery gets %@" = "バッテリーへ %@";
 "Health %@" = "状態 %@";
@@ -263,7 +264,7 @@
 "History" = "履歴";
 "Icon and percentage" = "アイコンとパーセント";
 "It didn't work. Open the log in Settings > Advanced for details." = "うまくいきませんでした。詳しくは設定 > 詳細からログを開いてください。";
-"Need a full battery for a trip? Click the boat in the menu bar and choose Charge to 100%." = "旅行前に満充電が必要ですか？メニューバーのボートをクリックして「100%まで充電」を選んでください。";
+"Need a full battery for a trip? Click ChargeSurf in the menu bar and choose Charge to 100%." = "旅行前に満充電が必要ですか？メニューバーのChargeSurfをクリックして「100%まで充電」を選んでください。";
 "Needs an update" = "アップデートが必要";
 "Not installed" = "未インストール";
 "Notify me when a device is fully charged" = "デバイスの充電が完了したら通知";
@@ -301,3 +302,35 @@
 "Your Mac will go back to charging normally. Your stats will be deleted. You'll be asked for your password." = "Macは通常の充電に戻ります。統計は削除されます。パスワードを求められます。";
 "macOS is using a different charge limit. Leave Battery > Charge Limit as it is while ChargeSurf runs." = "macOSが別の充電上限を使っています。ChargeSurfの動作中は「バッテリー > 充電上限」を変更しないでください。";
 "Reinstall Background Service…" = "バックグラウンドサービスを再インストール…";
+
+/* macOS calibration, repeating Full by, what keeps the Mac awake, low battery */
+"CALIBRATING" = "調整中";
+"macOS is calibrating the battery" = "macOSがバッテリーを調整中";
+"It charges to 100% once. ChargeSurf can't stop this." = "1回だけ100%まで充電します。ChargeSurfはこれを止められません。";
+"macOS recalibrates the battery when its last measurement is a few days old, and ignores every charge limit, its own included, until the battery is full. Afterwards ChargeSurf holds the charge without draining it. Letting the Mac sleep unplugged now and then may help macOS take its measurement." = "macOSは、前回の測定から数日たつとバッテリーを再調整し、満充電になるまで自身の上限も含むすべての充電上限を無視します。その後ChargeSurfは放電せずに充電量を保ちます。ときどき電源を外してMacをスリープさせると、macOSが測定しやすくなる場合があります。";
+"%@ · next: %@" = "%@・次回：%@";
+"Once" = "1回のみ";
+"Every day" = "毎日";
+"Weekdays" = "平日";
+"Weekends" = "週末";
+"Every day at %@" = "毎日 %@";
+"Weekdays at %@" = "平日 %@";
+"Weekends at %@" = "週末 %@";
+"Once, at %@" = "1回のみ、%@";
+"Repeat" = "繰り返し";
+"On the chosen days, tops up as late as possible, so the battery is full on time but sits at 100% only briefly." = "選んだ曜日に、できるだけ遅く充電を始めます。時間どおりに満充電になり、100%の状態は短時間で済みます。";
+"Turn Off" = "オフにする";
+"Keeping your Mac awake" = "Macのスリープを妨げているもの";
+"Nothing is keeping your Mac awake." = "Macのスリープを妨げているものはありません。";
+"Keeps the display on" = "ディスプレイをオンのままにしています";
+"Stops the Mac from sleeping" = "Macのスリープを妨げています";
+"for %@" = "%@前から";
+"Apps and system services that stop your Mac from going to sleep on its own, as macOS reports them. Quitting an app you don't need lets the Mac sleep." = "macOSが報告する、Macが自動的にスリープするのを妨げているアプリやシステムサービスです。不要なアプリを終了すると、Macがスリープできるようになります。";
+"Notify me when the battery is low" = "バッテリー残量が少なくなったら通知";
+"On battery power, once each time the battery drops to that level." = "バッテリー駆動中、残量がこのレベルまで下がるたびに1回通知します。";
+"About %@ left. Plug in your Mac soon." = "残り約%@です。早めにMacを電源に接続してください。";
+"Plug in your Mac soon." = "早めにMacを電源に接続してください。";
+"Settings…" = "設定…";
+"Battery with percentage" = "バッテリー(パーセント付き)";
+"Icon and battery" = "アイコンとバッテリー";
+"Icon and battery with percentage" = "アイコンとバッテリー(パーセント付き)";
