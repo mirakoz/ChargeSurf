@@ -274,7 +274,7 @@ struct ProtectionControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "ChargeSurfProtection", provider: ProtectionValue()) { on in
             ControlWidgetToggle(L("Charge protection"), isOn: on, action: ProtectionIntent()) { on in
-                Label(on ? L("On") : L("Off"), systemImage: on ? "sailboat.fill" : "pause.circle")
+                Label(on ? L("On") : L("Off"), systemImage: on ? "smallcircle.filled.circle" : "pause.circle")
             }
             .tint(.sea)
         }
