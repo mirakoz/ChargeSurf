@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ChargeSurf vs AlDente Pro: free, open-source charge limiter for macOS 27</title>
-<meta name="description" content="A fair, feature-by-feature comparison of ChargeSurf and AlDente Pro, two battery charge limiters for MacBooks: price, source code, supported Macs and macOS versions, heat protection, sailing, discharge, calibration and stats.">
+<meta name="description" content="A fair, feature-by-feature comparison of ChargeSurf and AlDente Pro, two battery charge limiters for MacBooks: price, source code, supported Macs and macOS versions, heat protection, holding the charge, schedules, discharge, calibration and stats.">
 <link rel="canonical" href="https://mirakoz.github.io/ChargeSurf/vs-aldente-pro.html">
 <link rel="icon" href="images/icon.png">
 <meta property="og:type" content="article">
@@ -67,11 +67,13 @@
       <tr><td>Heat protection</td><td>yes</td><td>yes</td></tr>
       <tr><td>Top up to 100% once</td><td>yes</td><td>yes</td></tr>
       <tr><td>Discharge while plugged in</td><td>no</td><td>yes, manual and automatic</td></tr>
-      <tr><td>Calibration mode</td><td>no</td><td>yes</td></tr>
+      <tr><td>Calibration mode</td><td>no; it recognizes macOS's own calibration charge, says so, and holds the battery afterwards without draining it</td><td>yes</td></tr>
       <tr><td>MagSafe LED control</td><td>no</td><td>yes</td></tr>
-      <tr><td>Schedules, Apple Shortcuts, sleep control</td><td>one: Full by (a daily top-up time); no Shortcuts or sleep control</td><td>yes</td></tr>
+      <tr><td>Schedules</td><td>Full by: full at a chosen time, once, every day, on weekdays or at weekends</td><td>yes</td></tr>
+      <tr><td>Apple Shortcuts</td><td><code>chargesurf://</code> links, run with the Shortcuts app's Open URLs action; no native Shortcuts actions</td><td>yes</td></tr>
+      <tr><td>Sleep control</td><td>optional: no charging while the Mac sleeps on adapter power</td><td>yes</td></tr>
       <tr><td>Power and charger stats</td><td>power use history, the USB-PD voltages the charger offers</td><td>Stats, Power Flow diagram, adapter current, voltage and power</td></tr>
-      <tr><td>Battery level, time to full and health of an iPhone, iPad or AirPods case charging from the Mac over USB-C</td><td>yes (Devices tab)</td><td>not listed on AlDente's site</td></tr>
+      <tr><td>Battery level, health and time to full of an iPhone, iPad or AirPods case charging from the Mac over USB-C</td><td>yes (Devices page; the time to full appears once it has proven accurate on earlier charges)</td><td>not listed on AlDente's site</td></tr>
       <tr><td>Support</td><td>GitHub issues</td><td>email support</td></tr>
       <tr><td>Maturity</td><td>experimental, tested on one Mac</td><td>developed since 2020, long list of supported MacBook models</td></tr>
     </table></div>
@@ -82,14 +84,14 @@
     <h3>Choose AlDente Pro if</h3>
     <ul>
       <li>you have an Intel MacBook or run macOS 12 to 26,</li>
-      <li>you want discharge, calibration, MagSafe LED control, schedules or Apple Shortcuts,</li>
+      <li>you want discharge, a calibration mode, MagSafe LED control or native Apple Shortcuts actions,</li>
       <li>you want a mature app with email support.</li>
     </ul>
     <h3>Choose ChargeSurf if</h3>
     <ul>
       <li>you want a free tool whose source code you can read and build yourself,</li>
-      <li>you need the core features (a charge range, holding the charge on adapter power, heat protection, a one-time top-up) on an Apple Silicon MacBook with macOS 27,</li>
-      <li>you also want to see the battery level and health of the iPhone, iPad or AirPods charging from your Mac.</li>
+      <li>you need the core features (a charge range, holding the charge on adapter power, heat protection, a top-up that can be timed) on an Apple Silicon MacBook with macOS 27,</li>
+      <li>you also want to see the battery level and health of the iPhone, iPad or AirPods charging from your Mac, and when it will be full.</li>
     </ul>
     <p>AlDente also has a free version, with a charge limiter and manual discharge. Whichever you pick, run only one charge limiter at a time: two tools will fight over the same macOS setting.</p>
   </section>
@@ -100,7 +102,7 @@
   </section>
 
   <section>
-    <p class="warn"><strong>Sources and date.</strong> AlDente details are taken from AlDente's <a href="https://apphousekitchen.com/aldente-overview/">website</a>, <a href="https://apphousekitchen.com/pricing/">pricing page</a> and <a href="https://github.com/AppHouseKitchen/AlDente-Charge-Limiter">GitHub README and release notes</a> on 28 November 2026. ChargeSurf's author has not used or inspected AlDente Pro. Features and prices change, so check AlDente's site for the current state, and please <a href="https://github.com/mirakoz/ChargeSurf/issues">open an issue</a> if something here is out of date. ChargeSurf is experimental and has been tested on one Mac so far.</p>
+    <p class="warn"><strong>Sources and date.</strong> AlDente details are taken from AlDente's <a href="https://apphousekitchen.com/aldente-overview/">website</a>, <a href="https://apphousekitchen.com/pricing/">pricing page</a> and <a href="https://github.com/AppHouseKitchen/AlDente-Charge-Limiter">GitHub README and release notes</a> on 28 November 2026; ChargeSurf details are for version 0.3.0 (8 December 2026). ChargeSurf's author has not used or inspected AlDente Pro. Features and prices change, so check AlDente's site for the current state, and please <a href="https://github.com/mirakoz/ChargeSurf/issues">open an issue</a> if something here is out of date. ChargeSurf is experimental and has been tested on one Mac so far.</p>
   </section>
 </main>
 <footer class="wrap">
