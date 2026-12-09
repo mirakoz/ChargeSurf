@@ -3248,14 +3248,17 @@ struct MenuBarLabel: View {
                 Image(nsImage: stackedLabel(top: previewOnBattery && m.power != .battery && showTimeOnBattery ? L("ON BATTERY") : m.menuWord, bottom: text.isEmpty ? pct(m.shownPercent) : text,
                                             color: m.lowPowerMode ? .systemYellow : nil))
             } else if style == "battery" {
+                // The menu bar shows one image and one text: with the mode icon, icon and battery
+                // are drawn into a single image (a second Image would be dropped).
                 HStack(spacing: 4) {
-                    if showIcon {
-                        if m.lowPowerMode, let img = coloredSymbol(m.icon, .systemYellow) { Image(nsImage: img) }
-                        else { symbolImage(m.icon, size: 17) }
-                    }
                     let look = batteryLook
-                    Image(nsImage: batteryLabel(percent: m.shownPercent, number: showPercent,
-                                                color: look.color, glyph: showIcon ? nil : look.glyph))
+                    let battery = batteryLabel(percent: m.shownPercent, number: showPercent,
+                                               color: look.color, glyph: showIcon ? nil : look.glyph)
+                    if showIcon, let icon = menuIcon(m.icon, color: m.lowPowerMode ? .systemYellow : nil) {
+                        Image(nsImage: joinedLabel(icon, battery))
+                    } else {
+                        Image(nsImage: battery)
+                    }
                     if !text.isEmpty { Text(text).monospacedDigit() }
                 }
             } else {
@@ -3342,6 +3345,43 @@ func batteryLabel(percent: Int, number: Bool, color: NSColor?, glyph: String? = 
 }
 
 /// A non-template SF Symbol, so the menu bar draws it in color (Low Power Mode is yellow, as in macOS).
+/// The mode icon as the menu bar draws it: a template image, or in `color` (Low Power Mode).
+func menuIcon(_ name: String, color: NSColor?) -> NSImage? {
+    if let color { return coloredSymbol(name, color) }
+    if name == SailMark.name { return SailMark.image(size: 17) }
+    let img = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+        .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13, weight: .regular))
+    img?.isTemplate = true
+    return img
+}
+
+/// Two menu bar images side by side, as one image, centred on a 22 pt tall slot. It stays a
+/// template when both parts are; otherwise the template part is drawn in the menu bar's text
+/// color (labelColor, resolved when the image is drawn, so it is right on light and dark bars).
+func joinedLabel(_ a: NSImage, _ b: NSImage, gap: CGFloat = 4) -> NSImage {
+    let h = max(22, a.size.height, b.size.height), w = a.size.width + gap + b.size.width
+    let template = a.isTemplate && b.isTemplate
+    let img = NSImage(size: NSSize(width: w, height: h), flipped: false) { _ in
+        func draw(_ part: NSImage, x: CGFloat) {
+            let origin = NSPoint(x: x, y: ((h - part.size.height) / 2).rounded())
+            if part.isTemplate && !template {
+                let tinted = NSImage(size: part.size, flipped: false) { r in
+                    part.draw(in: r); NSColor.labelColor.set(); r.fill(using: .sourceAtop); return true
+                }
+                tinted.draw(at: origin, from: .zero, operation: .sourceOver, fraction: 1)
+            } else {
+                part.draw(at: origin, from: .zero, operation: .sourceOver, fraction: 1)
+            }
+        }
+        draw(a, x: 0)
+        draw(b, x: a.size.width + gap)
+        return true
+    }
+    img.isTemplate = template
+    img.accessibilityDescription = [a.accessibilityDescription, b.accessibilityDescription].compactMap { $0 }.joined(separator: " ")
+    return img
+}
+
 func coloredSymbol(_ name: String, _ color: NSColor) -> NSImage? {
     if name == SailMark.name { return SailMark.image(size: 17, color: color) }
     let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
