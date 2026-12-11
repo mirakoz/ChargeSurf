@@ -221,7 +221,7 @@ def stats_widget(theme):
     c = Image.new("RGBA", (W, H), bg)
     d = ImageDraw.Draw(c)
     a = 60 if not dark else 140
-    d.text((gap + st.width // 2, 40), "History: stats and badges", font=font(34, "Semibold"), fill=fg, anchor="mt")
+    d.text((gap + st.width // 2, 40), "History: time in range, percent charged", font=font(34, "Semibold"), fill=fg, anchor="mt")
     paste_with_shadow(c, st, (gap, top), radius=18, blur=16, offset=(0, 6), alpha=a)
     x = gap * 2 + st.width
     d.text((x + right // 2, 40), "Desktop widget", font=font(34, "Semibold"), fill=fg, anchor="mt")

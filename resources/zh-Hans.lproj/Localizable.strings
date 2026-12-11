@@ -347,3 +347,12 @@
 "Battery with percentage" = "电池(带百分比)";
 "Icon and battery" = "图标和电池";
 "Icon and battery with percentage" = "图标和电池(带百分比)";
+"Charged" = "已充电量";
+"in the last %d days, as much as %@ full charges" = "过去 %1$d 天，相当于 %2$@ 次完整充电";
+"Charging from %@ to %@ adds %@. Days when ChargeSurf wasn't running come from macOS's own battery record." = "从 %1$@ 充到 %2$@ 计为 %3$@。ChargeSurf 未运行的日子取自 macOS 自己的电池记录。";
+"The battery wasn't charged in the last %d days." = "过去 %d 天电池没有充电。";
+"Days with charging" = "充电的天数";
+"Average per day" = "每日平均";
+"Most in a day" = "单日最多";
+"The %d days before" = "之前的 %d 天";
+"counted since today" = "从今天开始统计";

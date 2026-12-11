@@ -334,3 +334,12 @@
 "Battery with percentage" = "バッテリー(パーセント付き)";
 "Icon and battery" = "アイコンとバッテリー";
 "Icon and battery with percentage" = "アイコンとバッテリー(パーセント付き)";
+"Charged" = "充電した量";
+"in the last %d days, as much as %@ full charges" = "過去%1$d日間、フル充電%2$@回分";
+"Charging from %@ to %@ adds %@. Days when ChargeSurf wasn't running come from macOS's own battery record." = "%1$@から%2$@までの充電は%3$@と数えます。ChargeSurfが動いていなかった日は、macOSのバッテリー記録から取得しています。";
+"The battery wasn't charged in the last %d days." = "過去%d日間、バッテリーは充電されていません。";
+"Days with charging" = "充電した日";
+"Average per day" = "1日の平均";
+"Most in a day" = "1日の最大";
+"The %d days before" = "その前の%d日間";
+"counted since today" = "今日から計測しています";

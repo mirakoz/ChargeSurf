@@ -321,6 +321,7 @@ struct DayStats: Codable, Equatable {
     var cycles: Int?        // battery cycle count, last reading of the day
     var health: Int?        // maximum capacity in %, last reading of the day
     var heat: Double?       // seconds in heat protection (on adapter); counted since 0.2.3
+    var charged: Int?       // percent points charged into the battery (ChargedPercent.swift); nil when unknown
     var adapter: Double { inRange + high + other }
 }
 
@@ -828,6 +829,9 @@ final class Model: ObservableObject {
     }()
     private var lastStatsTick: Double?
     private var lastStatsSave = 0.0
+    private var counter = ChargeCounter()
+    private var hasMacRecord = false
+    private var nextChargedFill = 0.0
     private var widgetSnapshot: WidgetSnapshot?
     private var widgetState = ""            // mode and adapter at the last widget reload
     private var widgetPercent: String?
@@ -918,6 +922,7 @@ final class Model: ObservableObject {
     /// app) are not counted. Written to disk about once a minute.
     private func recordStats() {
         let now = Date().timeIntervalSince1970
+        recordCharge(now)
         defer { lastStatsTick = now }
         guard let last = lastStatsTick, case let dt = now - last, dt > 0, dt < 15 else { return }
         let key = StatsLog.key(Date())
@@ -936,6 +941,27 @@ final class Model: ObservableObject {
         if let h = health?.maxCapacity { d.health = h }
         stats[key] = d
         if now - lastStatsSave > 60 { lastStatsSave = now; StatsLog.save(stats) }
+    }
+
+    /// Counts the percent charged today. What happened while the app was closed or the Mac asleep
+    /// is taken from macOS's battery record, on the right day; without that record, a rise seen
+    /// after a gap counts for today.
+    private func recordCharge(_ now: Double) {
+        guard percent > 0 else { return }          // not read yet
+        if lastStatsTick.map({ now - $0 >= 15 }) ?? true {
+            nextChargedFill = 0
+            if hasMacRecord { counter = ChargeCounter() }
+        }
+        if now >= nextChargedFill {
+            // Right after a gap the record may still be a few minutes behind: look again soon.
+            nextChargedFill = now + (nextChargedFill == 0 ? 300 : 3600)
+            let days = MacBatteryRecord.load(days: 60)
+            hasMacRecord = !days.isEmpty
+            for (day, n) in days where n > (stats[day]?.charged ?? -1) { stats[day, default: DayStats()].charged = n }
+        }
+        let n = counter.add(percent)
+        let key = StatsLog.key(Date())
+        if n > 0 || stats[key]?.charged == nil { stats[key, default: DayStats()].charged = (stats[key]?.charged ?? 0) + n }
     }
 
     // MARK: Full by (scheduled top-up)
@@ -1332,7 +1358,7 @@ final class Model: ObservableObject {
         cycles = 142
         health = BatteryHealth(maxCapacity: 96, condition: "Good")
         var demo: [String: DayStats] = [:]
-        for i in 0..<30 {
+        for i in 0..<60 {
             let day = Date().addingTimeInterval(Double(-i) * 86400)
             let weekend = [1, 7].contains(Calendar.current.component(.weekday, from: day))
             let plugged = (weekend ? 3.5 : 7.5 + Double((i * 7) % 5) * 0.4) * 3600
@@ -1340,7 +1366,8 @@ final class Model: ObservableObject {
             let other = plugged * 0.04
             demo[StatsLog.key(day)] = DayStats(inRange: plugged - other - high, high: high, other: other,
                                                battery: (weekend ? 4 : 2.5) * 3600, cycles: 142 - i / 3, health: i > 20 ? 97 : 96,
-                                               heat: i == 12 ? 1800 : nil)
+                                               heat: i == 12 ? 1800 : nil,
+                                               charged: high > 0 ? 62 : weekend ? 34 + i % 3 * 5 : i % 3 == 1 ? 0 : 18 + (i * 7) % 11)
         }
         stats = demo
         if name == "fullby" || name == "fullbyrepeat" {
@@ -1780,7 +1807,7 @@ struct StatsBar: Identifiable {
 struct StatsPage: View {
     @EnvironmentObject var m: Model
     var back: (() -> Void)? = nil
-    @State private var period = 7
+    @State private var period = CommandLine.arguments.contains("--month") ? 30 : 7      // --month: for --preview
     @State private var copied = false
 
     var summary: StatsSummary { StatsSummary(m.stats, days: period) }
@@ -1828,14 +1855,10 @@ struct StatsPage: View {
                 .chartYAxis {
                     AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { v in
                         AxisGridLine()
-                        AxisValueLabel { if let h = v.as(Double.self) { Text(L("%@ h", Int(h).formatted())) } }
+                        AxisValueLabel { if let h = v.as(Double.self) { DayChart.scale(L("%@ h", Int(h).formatted())) } }
                     }
                 }
-                .chartXAxis {
-                    AxisMarks(values: .stride(by: .day, count: period == 7 ? 1 : 7)) { _ in
-                        AxisValueLabel(format: period == 7 ? .dateTime.weekday(.narrow) : .dateTime.day().month(.abbreviated))
-                    }
-                }
+                .chartXAxis { DayChart.axis(period) }
                 .frame(height: 120)
                 .accessibilityLabel(L("Plugged-in hours per day"))
 
@@ -1851,6 +1874,10 @@ struct StatsPage: View {
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 8)
             }
+
+            Divider()
+
+            ChargedSection(stats: m.stats, period: period)
 
             Divider()
 
@@ -1902,13 +1929,107 @@ struct StatsPage: View {
     }
 }
 
+/// What the charts on the History page share, so that a day stands at the same place in each.
+enum DayChart {
+    static func scale(_ text: String) -> some View { Text(text).frame(width: 34, alignment: .trailing) }
+
+    @AxisContentBuilder static func axis(_ period: Int) -> some AxisContent {
+        if period == 7 {
+            AxisMarks(values: .stride(by: .day)) { _ in
+                AxisValueLabel(format: .dateTime.weekday(.abbreviated), centered: true)
+            }
+        } else {
+            // One a week, the last one three days before the end so that it has room.
+            let today = Calendar.current.startOfDay(for: Date())
+            AxisMarks(values: [24, 17, 10, 3].compactMap { Calendar.current.date(byAdding: .day, value: -$0, to: today) }) { _ in
+                AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+            }
+        }
+    }
+}
+
+/// How much was charged into the battery in the chosen period: the total, each day as a bar with
+/// its number on top, and how it compares with the period before.
+struct ChargedSection: View {
+    let stats: [String: DayStats]
+    let period: Int
+
+    private func days(before: Int = 0) -> [(date: Date, d: DayStats)] {
+        let end = Calendar.current.date(byAdding: .day, value: -before, to: Date()) ?? Date()
+        return StatsSummary(stats, days: period, now: end).days
+    }
+
+    var body: some View {
+        let all = days()
+        let known = all.drop { $0.d.charged == nil }          // from the first day with a count
+        let total = known.reduce(0) { $0 + ($1.d.charged ?? 0) }
+        let charging = known.filter { ($0.d.charged ?? 0) > 0 }
+        let top = charging.max { $0.d.charged! < $1.d.charged! }
+        let earlier = days(before: period).map(\.d.charged)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L("Charged")).font(.callout.weight(.semibold))
+            HStack(alignment: .center, spacing: 10) {
+                BigNumber(text: pct(total))
+                Text(known.count < 2 ? L("counted since today") : total > 0
+                     ? L("in the last %d days, as much as %@ full charges", known.count,
+                         (Double(total) / 100).formatted(.number.precision(.fractionLength(1))))
+                     : L("The battery wasn't charged in the last %d days.", known.count))
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            if let top {
+                let most = top.d.charged!
+                Chart(all, id: \.date) { x in
+                    let n = x.d.charged ?? 0
+                    BarMark(x: .value("Day", x.date, unit: .day), y: .value("Charged", n))
+                        .foregroundStyle(Color.green)
+                        .annotation(position: .top, spacing: 2) {
+                            if n > 0 {
+                                // 30 bars leave no room for the percent sign; the scale has it.
+                                Text(period == 7 ? pct(n) : "\(n)")
+                                    .font(period == 7 ? .caption : .system(size: 9)).monospacedDigit().fixedSize()
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .accessibilityLabel(x.date.formatted(.dateTime.weekday().day().month()))
+                        .accessibilityValue(pct(n))
+                }
+                .chartYScale(domain: 0...max(20, Double(most) * 1.2))
+                .chartYAxis {
+                    AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { v in
+                        if v.as(Double.self) == 0 { AxisGridLine() }       // the numbers stand on the bars
+                        AxisValueLabel { if let n = v.as(Double.self) { DayChart.scale(pct(Int(n))) } }
+                    }
+                }
+                .chartXAxis { DayChart.axis(period) }
+                .frame(height: 120)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Row(title: L("Days with charging")) { Text(L("%d of %d", charging.count, known.count)).monospacedDigit() }
+                    Row(title: L("Average per day")) { Text(pct(Int((Double(total) / Double(max(1, known.count))).rounded()))).monospacedDigit() }
+                    Row(title: L("Most in a day")) {
+                        Text(top.date.formatted(.dateTime.day().month(.abbreviated)) + " · " + pct(most)).monospacedDigit()
+                    }
+                }
+            }
+            if !earlier.contains(nil) {
+                Row(title: L("The %d days before", period)) { Text(pct(earlier.reduce(0) { $0 + $1! })).monospacedDigit() }
+                    .padding(.top, total > 0 ? -8 : 0)
+            }
+            Text(L("Charging from %@ to %@ adds %@. Days when ChargeSurf wasn't running come from macOS's own battery record.", pct(45), pct(80), pct(35)))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 /// Milestones counted from the recorded days, two to a row.
 struct BadgesView: View {
     let stats: [String: DayStats]
     private let hc = HighContrast()
     var body: some View {
         let badges = Badge.all(stats)
-        let since = stats.keys.sorted().first.flatMap { k -> Date? in let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; return f.date(from: k) }
+        // Days filled in from macOS's record have a charged percent but no counted time.
+        let since = stats.filter { $0.value.adapter + $0.value.battery > 0 }.keys.min().flatMap { k -> Date? in let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; return f.date(from: k) }
         let inRange = stats.values.reduce(0) { $0 + $1.inRange }
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -3631,7 +3752,7 @@ struct ChargeSurfApp: App {
                 case "advanced": content = AnyView(AdvancedSettings().frame(width: 520, height: 1180))
                 case "battery", "history", "stats", "charge", "overview":
                     model.section = WindowSection.normalized(page)
-                    content = AnyView(MainWindowDetail().frame(width: 560, height: model.section == "battery" ? 860 : 760))
+                    content = AnyView(MainWindowDetail().frame(width: 560, height: model.section == "battery" ? 860 : 750))
                 case "sharecard":
                     let s = StatsSummary(model.stats, days: 7)
                     content = AnyView(ShareCard(summary: s, period: 7, lower: 60, upper: 80, health: 96))

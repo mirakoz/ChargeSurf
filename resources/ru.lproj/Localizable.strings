@@ -334,3 +334,12 @@
 "Battery with percentage" = "Аккумулятор с процентами";
 "Icon and battery" = "Значок и аккумулятор";
 "Icon and battery with percentage" = "Значок и аккумулятор с процентами";
+"Charged" = "Заряжено";
+"in the last %d days, as much as %@ full charges" = "за последние %1$d дн., примерно %2$@ полных зарядов";
+"Charging from %@ to %@ adds %@. Days when ChargeSurf wasn't running come from macOS's own battery record." = "Зарядка с %1$@ до %2$@ добавляет %3$@. Дни, когда ChargeSurf не работал, взяты из записей macOS об аккумуляторе.";
+"The battery wasn't charged in the last %d days." = "За последние %d дн. аккумулятор не заряжался.";
+"Days with charging" = "Дни с зарядкой";
+"Average per day" = "В среднем за день";
+"Most in a day" = "Максимум за день";
+"The %d days before" = "Предыдущие %d дн.";
+"counted since today" = "подсчёт с сегодняшнего дня";

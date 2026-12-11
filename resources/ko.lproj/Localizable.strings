@@ -334,3 +334,12 @@
 "Battery with percentage" = "배터리(퍼센트 포함)";
 "Icon and battery" = "아이콘과 배터리";
 "Icon and battery with percentage" = "아이콘과 배터리(퍼센트 포함)";
+"Charged" = "충전량";
+"in the last %d days, as much as %@ full charges" = "최근 %1$d일 동안, 완충 %2$@회 분량";
+"Charging from %@ to %@ adds %@. Days when ChargeSurf wasn't running come from macOS's own battery record." = "%1$@에서 %2$@까지 충전하면 %3$@로 계산합니다. ChargeSurf가 실행되지 않은 날은 macOS의 배터리 기록에서 가져옵니다.";
+"The battery wasn't charged in the last %d days." = "최근 %d일 동안 배터리를 충전하지 않았습니다.";
+"Days with charging" = "충전한 날";
+"Average per day" = "하루 평균";
+"Most in a day" = "하루 최대";
+"The %d days before" = "이전 %d일";
+"counted since today" = "오늘부터 집계합니다";

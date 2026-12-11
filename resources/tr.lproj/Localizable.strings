@@ -352,3 +352,12 @@
 "Battery with percentage" = "Pil, içinde yüzde";
 "Icon and battery" = "Simge ve pil";
 "Icon and battery with percentage" = "Simge ve pil, içinde yüzde";
+"Charged" = "Şarj edilen";
+"in the last %d days, as much as %@ full charges" = "son %1$d günde, yaklaşık %2$@ tam şarj kadar";
+"Charging from %@ to %@ adds %@. Days when ChargeSurf wasn't running come from macOS's own battery record." = "%1$@ seviyesinden %2$@ seviyesine şarj %3$@ ekler. ChargeSurf'ün çalışmadığı günler macOS'in kendi pil kaydından alınır.";
+"The battery wasn't charged in the last %d days." = "Pil son %d günde hiç şarj edilmedi.";
+"Days with charging" = "Şarj edilen günler";
+"Average per day" = "Günlük ortalama";
+"Most in a day" = "En çok şarj edilen gün";
+"The %d days before" = "Önceki %d gün";
+"counted since today" = "bugünden beri sayılıyor";

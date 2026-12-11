@@ -334,3 +334,12 @@
 "Battery with percentage" = "Batterie avec pourcentage";
 "Icon and battery" = "Icône et batterie";
 "Icon and battery with percentage" = "Icône et batterie avec pourcentage";
+"Charged" = "Chargé";
+"in the last %d days, as much as %@ full charges" = "sur les %1$d derniers jours, soit l'équivalent de %2$@ charges complètes";
+"Charging from %@ to %@ adds %@. Days when ChargeSurf wasn't running come from macOS's own battery record." = "Charger de %1$@ à %2$@ compte pour %3$@. Les jours où ChargeSurf n'était pas ouvert viennent du relevé de batterie de macOS.";
+"The battery wasn't charged in the last %d days." = "La batterie n'a pas été chargée ces %d derniers jours.";
+"Days with charging" = "Jours de charge";
+"Average per day" = "Moyenne par jour";
+"Most in a day" = "Maximum en un jour";
+"The %d days before" = "Les %d jours précédents";
+"counted since today" = "compté depuis aujourd'hui";
