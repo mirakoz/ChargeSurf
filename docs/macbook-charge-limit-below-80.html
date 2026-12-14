@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MacBook charge limit below 80% on macOS 27 (60%, 70% or a range)</title>
+<meta name="description" content="macOS 27's own Charge Limit stops at 80%. How to cap a MacBook's battery at 60% or 70%, or keep it in a range, for free on macOS 27, and why the Mac sometimes charges past the limit anyway.">
+<link rel="canonical" href="https://mirakoz.github.io/ChargeSurf/macbook-charge-limit-below-80.html">
+<link rel="icon" href="images/icon.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="MacBook charge limit below 80% on macOS 27">
+<meta property="og:description" content="macOS stops at 80%. How to cap a MacBook at 60% or 70%, or keep it in a range, for free, and why it sometimes charges past the limit anyway.">
+<meta property="og:url" content="https://mirakoz.github.io/ChargeSurf/macbook-charge-limit-below-80.html">
+<meta property="og:image" content="https://mirakoz.github.io/ChargeSurf/images/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {"@type": "Question", "name": "Can I set a MacBook charge limit below 80% on macOS 27?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Not with the built-in setting: macOS's Charge Limit goes from 80% to 100% in 5% steps. A free charge limiter such as ChargeSurf drives the same macOS mechanism and accepts any upper limit from 20% to 99%, plus a lower limit below which charging starts again."}},
+    {"@type": "Question", "name": "Why does my MacBook charge past 80% even though the charge limit is on?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Usually it is macOS recalibrating the battery gauge: every few days it may charge to 100% on its own, and it ignores every charge limit while it does, its own included. This is expected and no charge limiter can stop it on macOS 27."}},
+    {"@type": "Question", "name": "Why did my charge limiter stop working after the macOS 27 update?",
+     "acceptedAnswer": {"@type": "Answer", "text": "On macOS 27 release builds, the SMC charge-control keys that many charge limiters wrote directly are restricted to a private Apple entitlement and return kIOReturnNotPrivileged even to root. A limiter now has to use macOS's own charge limit, as ChargeSurf and batt do. Check first whether your tool has an update."}},
+    {"@type": "Question", "name": "Is a limit below 80% worth it?",
+     "acceptedAnswer": {"@type": "Answer", "text": "If 80% is enough for you, the built-in macOS setting is all you need. A lower cap mainly helps a Mac that sits on the charger most of the day, because lithium-ion cells wear faster the longer they sit at a high charge and the warmer they get."}}
+  ]
+}
+</script>
+<style>
+  :root { --bg:#f6f8fa; --card:#ffffff; --text:#1f2328; --muted:#59636e; --line:#d1d9e0; --accent:#0b6e8f; --sea:#1fa84a; --code:#eef2f5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --card:#151b23; --text:#e6edf3; --muted:#9198a1; --line:#30363d; --accent:#4cc3e6; --sea:#5be07a; --code:#1c2330; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .wrap { max-width:880px; margin:0 auto; padding:0 16px; }
+  header { background:linear-gradient(160deg,#1e8fb3,#0b2545); color:#fff; padding:56px 0 48px; }
+  header .wrap { display:flex; gap:28px; align-items:center; flex-wrap:wrap; }
+  header img { width:128px; height:128px; }
+  h1 { margin:0 0 8px; font-size:clamp(28px,5vw,42px); line-height:1.15; }
+  header p { margin:0 0 20px; color:#d6eef6; max-width:560px; }
+  .btn { display:inline-block; padding:10px 18px; border-radius:8px; font-weight:600; text-decoration:none; margin:0 8px 8px 0; }
+  .btn.primary { background:#fff; color:#0b2545; }
+  .btn.ghost { border:1px solid rgba(255,255,255,.6); color:#fff; }
+  main section { padding:36px 0 8px; }
+  h2 { font-size:26px; margin:0 0 14px; }
+  h3 { font-size:18px; margin:22px 0 6px; }
+  img.shot { width:100%; height:auto; border-radius:12px; border:1px solid var(--line); background:var(--card); }
+  ul, ol { padding-left:22px; }
+  table { width:100%; border-collapse:collapse; font-size:15px; background:var(--card); }
+  th, td { text-align:left; padding:9px 10px; border:1px solid var(--line); vertical-align:top; }
+  .scroll { overflow-x:auto; }
+  pre { background:var(--code); padding:14px; border-radius:8px; overflow-x:auto; font-size:14px; }
+  code { background:var(--code); padding:1px 5px; border-radius:4px; font-size:15px; }
+  pre code { padding:0; background:none; }
+  a { color:var(--accent); }
+  .warn { border-left:4px solid #d4a72c; background:var(--card); padding:12px 16px; border-radius:6px; }
+  footer { color:var(--muted); font-size:14px; padding:40px 0 56px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <img src="images/icon.png" alt="ChargeSurf icon" width="128" height="128">
+    <div>
+      <h1>MacBook charge limit below 80% on macOS 27</h1>
+      <p>The Charge Limit in System Settings stops at 80%. Here is how to cap an Apple Silicon MacBook at 60% or 70%, or keep it in a range, for free, and why the Mac still charges past the limit now and then.</p>
+      <a class="btn primary" href="https://github.com/mirakoz/ChargeSurf#install">Install ChargeSurf</a>
+      <a class="btn ghost" href="./">ChargeSurf overview</a>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section>
+    <h2>What macOS offers, and what it doesn't</h2>
+    <p>Since macOS 26.4, System Settings &gt; Battery has a <strong>Charge Limit</strong> (the ⓘ button next to Charging). It is free and built in, and for a single cap at 80, 85, 90 or 95% it is all you need. It does not go lower than 80%, and it is a single cap, not a range.</p>
+    <div class="scroll"><table>
+      <tr><th></th><th>macOS Charge Limit</th><th>ChargeSurf</th></tr>
+      <tr><td>Upper limit</td><td>80-100% in 5% steps</td><td>any value from 20% to 99%</td></tr>
+      <tr><td>Lower limit (charge again only below it)</td><td>no</td><td>yes, from 10%</td></tr>
+      <tr><td>Plugged in between the limits</td><td>charges back up to the limit</td><td>holds the current level and runs from the adapter</td></tr>
+      <tr><td>Pause charging when the battery is hot</td><td>no setting</td><td>yes, 35 °C by default</td></tr>
+      <tr><td>Full by a chosen time</td><td>no; Optimized Battery Charging picks the time from your habits</td><td>yes, once or on chosen days</td></tr>
+      <tr><td>Price</td><td>free, built in</td><td>free, open source (GPL-2.0)</td></tr>
+    </table></div>
+    <p>Both use the same macOS mechanism, so use one or the other: while ChargeSurf runs, leave the built-in Charge Limit alone.</p>
+  </section>
+
+  <section>
+    <h2>Set a limit of 60% or 70% with ChargeSurf</h2>
+    <ol>
+      <li>Install it with Homebrew (it builds from source, so macOS has nothing to block). <code>chargesurf-setup</code> installs the background service, which asks for your password once, and the menu bar app:
+<pre><code>brew install mirakoz/tap/chargesurf
+chargesurf-setup</code></pre>
+        Without Homebrew, see the <a href="https://github.com/mirakoz/ChargeSurf#install">other install options</a>.</li>
+      <li>Open ChargeSurf from the menu bar. On the <strong>Charge range</strong> bar, drag the upper handle to your cap (say 70%) and the lower handle to where charging should start again (say 50%). The default is 60-80%.</li>
+      <li>That's it. The limit is stored by macOS, so it stays in force during sleep and when the app is closed. For a trip, <strong>Charge to 100%</strong> in the menu lifts the limit once and turns itself off at 100%.</li>
+    </ol>
+    <p>Quit AlDente, batt or any other charge limiter first. Two tools will fight over the same macOS setting.</p>
+    <picture>
+      <source srcset="images/settings-guide-dark.png" media="(prefers-color-scheme: dark)">
+      <img class="shot" src="images/settings-guide-light.png" alt="ChargeSurf's welcome screen: keeps 60%-80%, with a Change Range button" loading="lazy">
+    </picture>
+  </section>
+
+  <section>
+    <h2>Why your Mac sometimes charges past the limit</h2>
+    <p>If you set 80% and find the battery at 85% or 100% every few days, it is usually <strong>macOS recalibrating the battery gauge</strong>. When its last resting measurement is about three days old, macOS 27 may charge to 100% on its own, and it ignores every charge limit while it does, its own included. This is expected, it keeps the percentage reading accurate, and no charge limiter can stop it on macOS 27.</p>
+    <p>ChargeSurf recognizes it, says so in the panel and the menu bar ("macOS is calibrating the battery"), and afterwards holds the battery at that level on adapter power instead of draining it, until it comes down below your lower limit as usual.</p>
+    <p>A new limit can also take a minute or a few minutes to take effect, especially while the Mac is charging, so a percent or two over the limit right after you change it is normal.</p>
+  </section>
+
+  <section>
+    <h2>Why charge limiters stopped working on macOS 27</h2>
+    <p>On macOS 27 release builds, the SMC charge-control keys that many charge limiters wrote directly are restricted to a private Apple entitlement: they return <code>kIOReturnNotPrivileged</code> even to root. A limiter now has to go through macOS's own charge limit. ChargeSurf does this, using the approach of <a href="https://github.com/charlie0129/batt">batt</a>, a command-line limiter that also works on macOS 27. If you are happy in the terminal, batt is the more proven choice. If your current tool stopped working, check first whether it has an update.</p>
+  </section>
+
+  <section>
+    <h2>Is a limit below 80% worth it?</h2>
+    <p>For many people, no: if 80% is enough, the built-in setting is all you need. A lower cap helps most on a Mac that sits on the charger most of the day, because lithium-ion cells wear faster the longer they sit at a high charge and the warmer they get. It does not save many cycles: on adapter power the Mac runs from the adapter with or without a limit, and a cycle is counted as the battery is discharged.</p>
+    <p>ChargeSurf's Stats page shows how many of your plugged-in hours were spent in your range instead of near 100%, and the battery health macOS reports, rather than an estimate of health saved.</p>
+  </section>
+
+  <section>
+    <p class="warn"><strong>Experimental.</strong> ChargeSurf supports Apple Silicon MacBook Air and MacBook Pro on macOS 27 or later, and has been tested on one Mac so far. It relies on a private macOS API that Apple can change in any update. Bug reports are welcome on <a href="https://github.com/mirakoz/ChargeSurf/issues">GitHub</a>. Details are for ChargeSurf 0.4.0 (December 2026).</p>
+    <p>More: <a href="./">ChargeSurf overview</a> · <a href="vs-aldente-pro.html">ChargeSurf vs AlDente Pro</a> · <a href="https://github.com/mirakoz/ChargeSurf#faq">FAQ</a></p>
+  </section>
+</main>
+<footer class="wrap">
+  ChargeSurf is not affiliated with Apple or the batt project. ChargeSurf is free software under the <a href="https://github.com/mirakoz/ChargeSurf/blob/main/LICENSE">GPL-2.0</a>. This website counts page views with <a href="https://www.goatcounter.com">GoatCounter</a> (no cookies, no personal data); the ChargeSurf app itself contacts no server.
+</footer>
+<script data-goatcounter="https://chargesurf.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>

@@ -148,7 +148,7 @@ sudo ./install.sh
   <section>
     <h2>FAQ</h2>
     <h3>How do I limit my MacBook's battery charge to 80% or lower on macOS 27?</h3>
-    <p>For a single cap at 80, 85, 90 or 95%, use System Settings &gt; Battery, the ⓘ button next to Charging. For a cap below 80% (for example 60% or 70%), a range instead of a single cap, or heat protection, install ChargeSurf. Its default range is 60-80%.</p>
+    <p>For a single cap at 80, 85, 90 or 95%, use System Settings &gt; Battery, the ⓘ button next to Charging. For a cap below 80% (for example 60% or 70%), a range instead of a single cap, or heat protection, install ChargeSurf. Its default range is 60-80%. Step by step, and why the Mac sometimes charges past the limit anyway: <a href="macbook-charge-limit-below-80.html">MacBook charge limit below 80%</a>.</p>
     <h3>Why did my charge limiter stop working after the macOS 27 update?</h3>
     <p>On macOS 27 release builds, the SMC charge-control keys that many charge limiters wrote directly are restricted to a private Apple entitlement and return <code>kIOReturnNotPrivileged</code> even to root. A limiter now has to use macOS's own charge limit, which is what ChargeSurf does. Check first whether your tool has an update; if you switch, quit the other tool.</p>
     <h3>Is ChargeSurf an AlDente alternative?</h3>

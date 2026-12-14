@@ -4,7 +4,7 @@
 
 ![ChargeSurf: a battery charge range and heat protection for Apple Silicon MacBooks on macOS 27](docs/images/hero.png)
 
-**ChargeSurf** is a free, open-source **battery charge limiter for Apple Silicon MacBooks** (MacBook Air and MacBook Pro) on **macOS 27**. It keeps the battery between a lower and an upper limit you choose (60-80% by default) to reduce battery wear, holds the charge on adapter power instead of topping it up, pauses charging when the battery gets hot, and shows power use, charger details and USB-C device charging in a small menu bar app (English, Turkish, German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese).
+**ChargeSurf** is a free, open-source **battery charge limiter for Apple Silicon MacBooks** (MacBook Air and MacBook Pro) on **macOS 27**. It keeps the battery between a lower and an upper limit you choose (60-80% by default, and unlike macOS's own Charge Limit, also below 80%) to reduce battery wear, holds the charge on adapter power instead of topping it up, pauses charging when the battery gets hot, and shows power use, charger details and USB-C device charging in a small menu bar app (English, Turkish, German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese).
 
 [Install](#install) · [Project page](https://mirakoz.github.io/ChargeSurf/) · [Download](https://github.com/mirakoz/ChargeSurf/releases) · [vs. macOS Charge Limit](#chargesurf-vs-the-macos-charge-limit) · [vs. AlDente Pro](#chargesurf-vs-aldente-pro) · [FAQ](#faq) · [Türkçe](#türkçe)
 
@@ -232,7 +232,7 @@ If you try it on another Mac, please open an issue with your model, `sw_vers` ou
 
 ### How do I limit my MacBook's battery charge to 80% (or lower) on macOS 27?
 
-For a single cap at 80%, 85%, 90% or 95%, macOS's own setting is enough: System Settings > Battery, the ⓘ button next to Charging. For a cap below 80% (for example 60% or 70%), a range instead of a single cap, or heat protection, [install ChargeSurf](#install). Its default range is 60-80%.
+For a single cap at 80%, 85%, 90% or 95%, macOS's own setting is enough: System Settings > Battery, the ⓘ button next to Charging. For a cap below 80% (for example 60% or 70%), a range instead of a single cap, or heat protection, [install ChargeSurf](#install). Its default range is 60-80%. Step by step, and why the Mac sometimes charges past the limit anyway: [MacBook charge limit below 80%](https://mirakoz.github.io/ChargeSurf/macbook-charge-limit-below-80.html).
 
 ### Does ChargeSurf reduce battery cycles?
 
