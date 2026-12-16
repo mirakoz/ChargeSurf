@@ -50,6 +50,9 @@ struct Settings: Equatable {
     var fullChargeAt = 0     // scheduled top-up start (unix time) for the daemon, 0 = none
     var sleepStop = false    // pause charging while the Mac sleeps
     var lowPowerBelow = 0    // turn Low Power Mode on at or below this percentage on battery, 0 = off
+    var fanRPM = 0           // fan speed asked for, 0 = automatic (macOS), fanMax = full speed
+    var fanUntil = 0         // when the fan goes back to automatic (unix time), 0 = no end
+    static let fanMax = 99_999
     var heatResume: Int { heatStop - 3 }
 
     init() {}
@@ -65,6 +68,9 @@ struct Settings: Equatable {
         fullChargeAt = max(0, i("full_charge_at", 0))
         sleepStop = i("sleep_stop", 0) != 0
         lowPowerBelow = (5...95).contains(i("low_power_below", 0)) ? i("low_power_below", 0) : 0
+        // A fan request counts only for the app that made it, and until its time is up.
+        fanUntil = max(0, i("fan_until", 0))
+        if i("fan_app", 0) == Int(getpid()), fanUntil == 0 || Double(fanUntil) > Date().timeIntervalSince1970 { fanRPM = max(0, i("fan_rpm", 0)) }
     }
 
     var fileText: String {
@@ -78,7 +84,7 @@ struct Settings: Equatable {
         interval=\(interval)
         full_charge=\(fullCharge ? 1 : 0)
         disabled=\(disabled ? 1 : 0)
-        \(lowPower >= 0 ? "low_power=\(lowPower)\n" : "")\(fullChargeAt > 0 ? "full_charge_at=\(fullChargeAt)\n" : "")\(sleepStop ? "sleep_stop=1\n" : "")\(lowPowerBelow > 0 ? "low_power_below=\(lowPowerBelow)\n" : "")
+        \(lowPower >= 0 ? "low_power=\(lowPower)\n" : "")\(fullChargeAt > 0 ? "full_charge_at=\(fullChargeAt)\n" : "")\(sleepStop ? "sleep_stop=1\n" : "")\(lowPowerBelow > 0 ? "low_power_below=\(lowPowerBelow)\n" : "")\(fanRPM > 0 ? "fan_rpm=\(fanRPM)\nfan_until=\(fanUntil)\nfan_app=\(getpid())\n" : "")
         """
     }
 }
@@ -92,6 +98,9 @@ enum Pref {
     static let timeOnBattery = "menubar.timeOnBattery"
     static let timeCharging = "menubar.timeCharging"
     static let style = "menubar.style"              // "icon", "battery" or "text"
+    static let fanSpeed = "fan.speed"       // the chosen speed, rpm
+    static let fanMinutes = "fan.minutes"   // how long it holds, 0 = until changed
+    static let panelCards = "panel.cards"   // PanelLayout, empty = as it comes
     static let tempUnit = "display.temperatureUnit" // "" (automatic), "c" or "f"
     static let fullByTime = "fullBy.minutes"        // chosen time of day, minutes after midnight
     static let fullByTarget = "fullBy.target"       // the pending "full by" moment (unix time), 0 = off
@@ -827,6 +836,21 @@ final class Model: ObservableObject {
         let t = UserDefaults.standard.double(forKey: Pref.fullByTarget)
         return t > 0 ? Date(timeIntervalSince1970: t) : nil
     }()
+    @Published var thermalNow: ThermalReading?
+    @Published var thermal: [ThermalSample] = []          // a week of minutes (ThermalHistory.swift)
+    @Published var fanCount: Int?           // nil until the Mac has said; fans are only shown when it is above 0
+    private var thermalDays: [String: ThermalDay] = [:]
+    private var macWarmest: [String: (celsius: Double, time: Double)] = [:]
+    private var nextWarmestRead = 0.0
+    private let sensors = ThermalSensors()
+    private var recorder = ThermalRecorder()
+    private var lastThermalRead = 0.0, lastThermalSave = 0.0
+    private var readingThermal = false
+    var thermalPageOpen = false
+    var hasFan: Bool { (fanCount ?? 0) > 0 }
+    @Published var fanRange: ClosedRange<Double>?       // nil when ChargeSurf can't control this Mac's fan
+    @Published var fanState = "auto"        // from the service: auto, manual, raised, busy, failed, unsupported
+    var lacksFanControl: Bool { (Int(status["features"] ?? "") ?? 0) < 5 }
     private var lastStatsTick: Double?
     private var lastStatsSave = 0.0
     private var counter = ChargeCounter()
@@ -860,8 +884,11 @@ final class Model: ObservableObject {
         charges = DeviceChargeLog.load()
         for key in charges.keys { learnCharges(key) }
         stats = StatsLog.load()
+        loadThermal()
         refresh()
         guard live else { return }
+        // A fan request left by an earlier run of the app: it must not count for this one.
+        if readKeyValues(configPath)["fan_rpm"] != nil { settings.fanRPM = 0; settings.fanUntil = 0; save() }
         NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
         }
@@ -875,7 +902,7 @@ final class Model: ObservableObject {
         if live { lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
         readBattery()
         readDevices()
-        if live { recordStats(); updateFullBy(); updateWidget(); checkLowBattery() }
+        if live { recordStats(); readThermal(); readFanState(); updateFullBy(); updateWidget(); checkLowBattery() }
         if live, Date().timeIntervalSince1970 - lastBlockersRead > 15 {
             lastBlockersRead = Date().timeIntervalSince1970
             let b = readSleepBlockers()
@@ -941,6 +968,116 @@ final class Model: ObservableObject {
         if let h = health?.maxCapacity { d.health = h }
         stats[key] = d
         if now - lastStatsSave > 60 { lastStatsSave = now; StatsLog.save(stats) }
+    }
+
+    // MARK: Temperature and fan
+
+    private func loadThermal() {
+        let stored = ThermalLog.load()
+        thermal = stored.list
+        if live, stored.old { ThermalLog.rewrite(stored.list) }
+        thermalDays = ThermalLog.loadDays()
+        // The daily file is written once an hour; the minutes know the rest.
+        var counted: [String: ThermalDay] = [:]
+        for x in thermal { counted[StatsLog.key(Date(timeIntervalSince1970: x.ts)), default: ThermalDay()].add(x) }
+        for (k, d) in counted where d.secs > thermalDays[k]?.secs ?? 0 { thermalDays[k] = d }
+        if !live {           // --preview: once, without recording
+            let r = sensors.readNow()
+            thermalNow = r.reading; fanCount = r.fans; fanRange = r.range
+            macWarmest = MacBatteryRecord.loadWarmest(days: 40) { StatsLog.key($0) }
+        }
+    }
+
+    /// Every 12 seconds, and with each refresh while the Temperature page is open.
+    private func readThermal() {
+        let now = Date().timeIntervalSince1970
+        guard !readingThermal, thermalPageOpen || now - lastThermalRead >= 11 else { return }
+        readingThermal = true
+        lastThermalRead = now
+        sensors.read { [weak self] r in
+            guard let self else { return }
+            readingThermal = false
+            if r.reading != thermalNow { thermalNow = r.reading }
+            if let n = r.fans, n != fanCount { fanCount = n }
+            if r.range != fanRange { fanRange = r.range }
+            if let x = recorder.add(r.reading, at: Date().timeIntervalSince1970) { record(x) }
+        }
+        if now >= nextWarmestRead {
+            nextWarmestRead = now + 3600
+            macWarmest = MacBatteryRecord.loadWarmest(days: 40) { StatsLog.key($0) }
+        }
+    }
+
+    private func readFanState() {
+        guard hasFan else { return }
+        let s = readKeyValues("/Library/Application Support/ChargeSurf/fan-status")["state"] ?? "auto"
+        if s != fanState { fanState = s }
+    }
+
+    /// Asks the service for a fan speed; 0 gives the fan back to macOS. `minutes` 0: until changed.
+    func setFan(_ rpm: Int, minutes: Int) {
+        settings.fanRPM = rpm
+        settings.fanUntil = rpm > 0 && minutes > 0 ? Int(Date().timeIntervalSince1970) + minutes * 60 : 0
+        save()
+    }
+
+    private func record(_ x: ThermalSample) {
+        thermal.append(x)
+        if let first = thermal.first, first.ts < x.ts - ThermalLog.keep - 86400 {
+            thermal.removeAll { $0.ts < x.ts - ThermalLog.keep }
+            ThermalLog.rewrite(thermal)
+        } else {
+            ThermalLog.append(x)
+        }
+        thermalDays[StatsLog.key(Date(timeIntervalSince1970: x.ts)), default: ThermalDay()].add(x)
+        if x.ts - lastThermalSave > 3600 {
+            lastThermalSave = x.ts
+            ThermalLog.save(thermalDays, since: StatsLog.key(Date().addingTimeInterval(-400 * 86400)))
+        }
+    }
+
+    /// One day's figures. The battery's highest temperature also comes from macOS's battery
+    /// record, which covers the time ChargeSurf wasn't running.
+    func thermalDay(_ date: Date) -> ThermalDay {
+        let key = StatsLog.key(date)
+        var d = thermalDays[key] ?? ThermalDay()
+        if let w = macWarmest[key] { d.add(ThermalDay(batteryMax: w.celsius, batteryMaxAt: w.time)) }
+        return d
+    }
+
+    func thermalDays(_ n: Int) -> [ThermalHistoryView.DayOf] {
+        let today = Calendar.current.startOfDay(for: Date())
+        return (0..<n).reversed().compactMap { Calendar.current.date(byAdding: .day, value: -$0, to: today) }.map { .init(date: $0, d: thermalDay($0)) }
+    }
+
+    /// Sample week for --demo: office days with a few heavy jobs. `fan`: false draws a Mac without one.
+    private func demoThermal(fan: Bool) {
+        fanCount = fan ? 1 : 0; fanRange = fan ? 2000...6000 : nil
+        macWarmest = [:]; thermalDays = [:]
+        let now = Date().timeIntervalSince1970
+        var list: [ThermalSample] = [], chip = 38.0, speed = 0.0, cooling = 0
+        for k in 0..<(7 * 1440) {
+            let ts = now - Double(7 * 1440 - 1 - k) * 60
+            let c = Calendar.current.dateComponents([.hour, .minute, .weekday], from: Date(timeIntervalSince1970: ts))
+            let h = Double(c.hour!) + Double(c.minute!) / 60
+            guard h >= 8.5, h < 23 else { chip = 34; speed = 0; continue }
+            let heavy = (h > 10.4 && h < 11) || (h > 15 && h < 15.7 && c.weekday! % 2 == 0) || (h > 20.5 && h < 20.8)
+            let goal = heavy ? (fan ? 88.0 : 96) : 43 + 5 * sin(h * 2.3) + 3 * sin(h * 7.1)
+            chip += (goal - (speed > 0 ? 9 : 0) - chip) * 0.2
+            if fan { if chip > 72 { cooling = 14 } else if cooling > 0 { cooling -= 1 }; speed = cooling > 0 ? 2000 + max(0, chip - 62) * 90 : 0 }
+            list.append(ThermalSample(ts: ts, secs: 60, chip: chip, chipMax: chip + 4, battery: 28.5 + (chip - 40) * 0.13 + sin(h * 0.5),
+                                      ssd: 31 + (chip - 40) * 0.2, fan: fan ? speed : nil, fanMax: fan ? speed : nil,
+                                      fanOn: speed > 0 ? 60 : 0, hot: !fan && chip > 93 ? 60 : 0))
+        }
+        thermal = list
+        for x in list { thermalDays[StatsLog.key(Date(timeIntervalSince1970: x.ts)), default: ThermalDay()].add(x) }
+        for i in 8..<60 {
+            let day = Calendar.current.startOfDay(for: Date()).addingTimeInterval(Double(-i) * 86400), v = Double((i * 7) % 11)
+            let at = day.timeIntervalSince1970 + 15 * 3600
+            thermalDays[StatsLog.key(day)] = ThermalDay(secs: 40_000, chipMax: 74 + v * 1.6, chipMaxAt: at, batteryMax: 31 + v * 0.35, batteryMaxAt: at,
+                                                        fanOn: fan ? v * 420 : nil, fanTurns: v * 420 * 2900, fanMax: fan ? 2400 + v * 180 : nil, hot: fan ? 0 : v * 40)
+        }
+        thermalNow = ThermalReading(chip: 46.2, battery: 30.6, ssd: 33.1, fan: fan ? 2480 : nil, level: 0)
     }
 
     /// Counts the percent charged today. What happened while the app was closed or the Mac asleep
@@ -1370,6 +1507,13 @@ final class Model: ObservableObject {
                                                charged: high > 0 ? 62 : weekend ? 34 + i % 3 * 5 : i % 3 == 1 ? 0 : 18 + (i * 7) % 11)
         }
         stats = demo
+        demoThermal(fan: !CommandLine.arguments.contains("--no-fan"))
+        // --fan-state manual|raised|busy|failed|old: the fan setting for --preview.
+        let args = CommandLine.arguments
+        status["features"] = args.contains("old") ? "3" : "5"
+        if let i = args.firstIndex(of: "--fan-state"), i + 1 < args.count, args[i + 1] != "old" {
+            fanState = args[i + 1]; settings.fanRPM = 3500; settings.fanUntil = Int(Date().timeIntervalSince1970) + 27 * 60
+        }
         if name == "fullby" || name == "fullbyrepeat" {
             if name == "fullbyrepeat" { fullByDays = 62 }
             fullByTarget = nextOccurrence(8 * 60, days: fullByDays)
@@ -2967,84 +3111,12 @@ struct PanelStatus: View {
 /// Why the battery goes to 100% during a macOS calibration (window footer and panel tooltip).
 let calibrationExplanation = "macOS recalibrates the battery when its last measurement is a few days old, and ignores every charge limit, its own included, until the battery is full. Afterwards ChargeSurf holds the charge without draining it. Letting the Mac sleep unplugged now and then may help macOS take its measurement."
 
-/// The charge range as a read-only bar; "Change…" opens the window.
-struct PanelRange: View {
-    @EnvironmentObject var m: Model
-    var change: () -> Void
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(L("Keeps %@–%@", pct(m.settings.lower), pct(m.settings.upper)))
-                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                Spacer()
-                Button(L("Change…"), action: change).buttonStyle(.link).font(.caption)
-            }
-            RangeSlider(color: m.power == .battery || m.settings.disabled ? Color.secondary : Mode.color(m.mode), editable: false)
-        }
-        .opacity(m.settings.disabled ? 0.5 : 1)
-    }
-}
-
-/// The one main action: charge to 100% now or by a time. While a top-up runs it stops it;
-/// while ChargeSurf is paused it resumes it.
-struct PanelAction: View {
-    @EnvironmentObject var m: Model
-    var byTime: () -> Void
-
-    var nowLabel: String {
-        if m.power != .battery, m.percent < 100, let mins = m.minutesToCharge(to: 100) { return L("Now (about %@)", duration(mins)) }
-        return L("Now")
-    }
-
-    func chargeNow() { m.settings.fullCharge = true; m.save() }
-
-    var body: some View {
-        if m.daemonAlive {
-            if m.settings.disabled {
-                Button { m.settings.disabled = false; m.save() } label: {
-                    Label(L("Resume ChargeSurf"), systemImage: "play.circle").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent).controlSize(.large)
-            } else if m.settings.fullCharge {
-                Button { m.settings.fullCharge = false; m.save() } label: {
-                    Label(L("Stop charging to 100%"), systemImage: "stop.circle").frame(maxWidth: .infinity)
-                }
-                .controlSize(.large)
-            } else {
-                HStack(spacing: 6) {
-                    Button(action: chargeNow) {
-                        Label(L("Charge to 100%"), systemImage: "battery.100percent.bolt").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .help(L("Click to charge to 100% now; open the menu to be full by a time."))
-                    Menu {
-                        Button(nowLabel, action: chargeNow)
-                        Button(L("Be Full By…"), action: byTime)
-                    } label: {
-                        Image(systemName: "clock")
-                    }
-                    .menuStyle(.button).menuIndicator(.hidden).fixedSize()
-                    .help(L("Be Full By…")).accessibilityLabel(L("Be Full By…"))
-                }
-                .controlSize(.large)
-            }
-        }
-    }
-}
-
-/// Lines that appear only when they matter: warnings, a pending Full by, Low Power Mode,
-/// heat, and a device charging from the Mac.
-struct PanelContext: View {
+/// Lines that appear only when they matter: warnings, a pending Full by, Low Power Mode and heat.
+struct PanelAlerts: View {
     @EnvironmentObject var m: Model
     @AppStorage(Pref.tempUnit) private var tempUnit = ""
-    var open: (String) -> Void
-
-    var device: ChargedDevice? {
-        m.devices.first { $0.kind != .accessory && ($0.percent != nil || ($0.power?.mw ?? 0) >= 250) }
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        Group {
             if let e = m.error {
                 InfoLine(icon: "xmark.octagon.fill", text: e, tint: .red)
             }
@@ -3067,80 +3139,6 @@ struct PanelContext: View {
             if let cond = m.health?.condition, !["Good", "Normal"].contains(cond) {
                 InfoLine(icon: "exclamationmark.triangle.fill", text: L("Service recommended"), tint: .orange)
             }
-            if let d = device {
-                Button { open("devices") } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Image(systemName: "cable.connector").foregroundStyle(Color.sea).frame(width: 18)
-                        Text([d.name, d.percent.map { pct($0) }, d.fullAt.map { L("full around %@", $0.formatted(date: .omitted, time: .shortened)) }]
-                                .compactMap { $0 }.joined(separator: " · "))
-                            .foregroundStyle(.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 4)
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-                    }
-                    .font(.caption).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-}
-
-/// One line that sums up power use and the USB-C devices, and opens them in the window.
-struct PanelSummaryRow: View {
-    @EnvironmentObject var m: Model
-    var open: () -> Void
-    var body: some View {
-        let watts = m.powerNow.map { fmt(Double($0.loadMW) / 1000, "W") }
-        let n = m.devices.filter { $0.kind != .accessory }.count
-        let devices = n == 0 ? nil : n == 1 ? L("1 device") : L("%d devices", n)
-        Button(action: open) {
-            HStack(spacing: 8) {
-                Image(systemName: "bolt").foregroundStyle(Color.sea).frame(width: 18)
-                Text(L("Power and devices")).foregroundStyle(.primary)
-                Spacer(minLength: 4)
-                Text([watts, devices].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary).monospacedDigit()
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-            }
-            .font(.caption).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint(L("Opens ChargeSurf"))
-    }
-}
-
-/// The menu bar panel: one page for a quick look and one main action. Everything else is in the window.
-struct Panel: View {
-    @EnvironmentObject var m: Model
-    @Environment(\.openWindow) private var openWindow
-
-    /// Opens the main window at a page ("settings" is its General page). The panel closes by
-    /// itself when a window comes forward.
-    func open(_ section: String) {
-        m.section = WindowSection.normalized(section)
-        openWindow(id: "main")
-        NSApp.activate(ignoringOtherApps: true)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            PanelStatus()
-            ServiceFix(compact: true)
-            PanelRange(change: { open("battery") })
-            PanelAction(byTime: { open("battery") })
-            PanelContext(open: open)
-            Divider()
-            PanelSummaryRow(open: { open("power") })
-            PanelFooter(openSettings: { open("settings") }) {
-                Button { open("battery") } label: { Label(L("Open ChargeSurf…"), systemImage: "macwindow") }
-                    .buttonStyle(.borderless)
-            }
-        }
-        .padding(16)
-        .frame(width: 300)
-        .background {
-            PanelShortcuts(openSettings: { open("settings") }, openWindow: { open("battery") })
-        }
-        .overlay(alignment: .bottom) {
         }
     }
 }
@@ -3154,6 +3152,7 @@ struct WindowSection: Identifiable {
         .init(id: "power", title: L("Power"), icon: "bolt"),
         .init(id: "devices", title: L("Devices"), icon: "cable.connector"),
         .init(id: "history", title: L("History"), icon: "chart.bar.xaxis"),
+        .init(id: "temperature", title: L("Temperature"), icon: "thermometer.medium"),
     ] }
     /// The settings, as two more pages under their own heading in the sidebar.
     static var settings: [WindowSection] { [
@@ -3173,8 +3172,51 @@ struct WindowSection: Identifiable {
     static func named(_ id: String) -> WindowSection { (all + settings).first { $0.id == normalized(id) } ?? all[0] }
 }
 
-/// The main window: four pages, and the settings (General, Advanced) below them; ⌘, opens General.
+/// The main window: five pages, and the settings (General, Advanced) below them; ⌘, opens General.
+///
+/// SwiftUI keeps a closed window and goes on updating what is in it, so the pages are taken out
+/// while the window is closed: no charts are drawn that nobody sees.
 struct MainWindow: View {
+    @State private var open = true
+
+    var body: some View {
+        Group { if open { MainWindowContent() } else { Color.clear } }
+            .frame(minWidth: 680, minHeight: 560)
+            .background(WindowWatcher(open: $open))
+            .onAppear { updateDockIcon(appearing: true) }
+            .onDisappear { updateDockIcon(appearing: false) }
+    }
+}
+
+/// Tells whether the window it is in is open. A covered window, or one on another Space, is.
+struct WindowWatcher: NSViewRepresentable {
+    @Binding var open: Bool
+
+    final class Watcher: NSView {
+        var changed: ((Bool) -> Void)?
+        private var visible: NSKeyValueObservation?
+        private var tokens: [NSObjectProtocol] = []
+        override func viewDidMoveToWindow() {
+            tokens.forEach(NotificationCenter.default.removeObserver); tokens = []
+            // Ordering in and out, whether or not the app is active or the display is on. The
+            // notifications are a second chance, so that an open window is never left empty.
+            visible = window?.observe(\.isVisible) { [weak self] _, _ in DispatchQueue.main.async { self?.check() } }
+            guard let window else { return }
+            for name in [NSWindow.willCloseNotification, NSWindow.didBecomeKeyNotification, NSWindow.didChangeOcclusionStateNotification] {
+                tokens.append(NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                    DispatchQueue.main.async { self?.check() }
+                })
+            }
+        }
+        private func check() { if let w = window { changed?(w.isVisible || w.isMiniaturized) } }
+        deinit { tokens.forEach(NotificationCenter.default.removeObserver) }
+    }
+
+    func makeNSView(context: Context) -> Watcher { Watcher() }
+    func updateNSView(_ v: Watcher, context: Context) { v.changed = { if open != $0 { open = $0 } } }
+}
+
+struct MainWindowContent: View {
     @EnvironmentObject var m: Model
 
     var body: some View {
@@ -3194,9 +3236,6 @@ struct MainWindow: View {
         } detail: {
             MainWindowDetail()
         }
-        .frame(minWidth: 680, minHeight: 560)
-        .onAppear { updateDockIcon(appearing: true) }
-        .onDisappear { updateDockIcon(appearing: false) }
     }
 }
 
@@ -3217,6 +3256,7 @@ struct MainWindowDetail: View {
                         switch section {
                         case "power": PowerPage(openSettings: {})
                         case "devices": DevicesPage(openSettings: {})
+                        case "temperature": ThermalPage()
                         default: StatsPage()
                         }
                     }
@@ -3728,7 +3768,7 @@ struct ChargeSurfApp: App {
     @StateObject private var m = Model(live: !CommandLine.arguments.contains("--preview"))
 
     init() {
-        // --preview out.png [--page main|battery|power|devices|history|settings|advanced|onboarding|menubar] [--dark] [--demo sailing|charging|heat|battery|lowpower]: render to PNG and exit.
+        // --preview out.png [--page main|battery|power|devices|history|temperature|settings|advanced|onboarding|menubar] [--dark] [--demo sailing|charging|heat|battery|lowpower [--no-fan]]: render to PNG and exit.
         let args = CommandLine.arguments
         // --notify-test: ask for permission if needed and show a sample "fully charged" notification.
         if args.contains("--notify-test") {
@@ -3750,9 +3790,9 @@ struct ChargeSurfApp: App {
                 case "menubar": content = AnyView(MenuBarLabel().font(.system(size: 13)).padding(.horizontal, 8).padding(.vertical, 3))
                 case "settings": content = AnyView(GeneralSettings().frame(width: 520, height: 560))
                 case "advanced": content = AnyView(AdvancedSettings().frame(width: 520, height: 1180))
-                case "battery", "history", "stats", "charge", "overview":
+                case "battery", "history", "temperature", "stats", "charge", "overview":
                     model.section = WindowSection.normalized(page)
-                    content = AnyView(MainWindowDetail().frame(width: 560, height: model.section == "battery" ? 860 : 750))
+                    content = AnyView(MainWindowDetail().frame(width: 560, height: model.section == "battery" ? 860 : model.section == "temperature" ? 880 : 750))
                 case "sharecard":
                     let s = StatsSummary(model.stats, days: 7)
                     content = AnyView(ShareCard(summary: s, period: 7, lower: 60, upper: 80, health: 96))

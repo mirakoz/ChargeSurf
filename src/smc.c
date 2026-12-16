@@ -52,6 +52,12 @@ int smc_read(const char *key, SMCVal *v) {
     return 0;
 }
 
+int smc_float(const char *key, float *out) {
+    SMCVal v; int r = smc_read(key, &v); if (r) return r;
+    if (v.size != 4 || strcmp(v.type, "flt ")) return -3;
+    memcpy(out, v.bytes, 4); return 0;
+}
+
 int smc_write(const char *key, const uint8_t *bytes, uint32_t size) {
     KeyInfo ki; int r = info(key, &ki); if (r) return r;
     if (ki.dataSize != size) return -2;

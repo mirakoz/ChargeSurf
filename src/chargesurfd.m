@@ -40,9 +40,11 @@
 // gauge and ignores every charge limit while it does. The daemon reports it (macos_calibration=1
 // in the status file) and lets the limit follow the charge up, so the battery is held afterwards.
 //
+// Fan: macOS controls it, unless the app asks for a speed (fan_rpm, fan_until, fan_app). See fan.c.
+//
 // The log is kept under 1 MB (the older half is dropped).
 //
-// Usage (root): chargesurfd run | status | reset
+// Usage (root): chargesurfd run | status | reset        (fan-guard is started by run)
 
 #import <Foundation/Foundation.h>
 #import <IOKit/ps/IOPowerSources.h>
@@ -51,6 +53,8 @@
 #import <IOKit/IOMessage.h>
 #include <pthread.h>
 #include <dlfcn.h>
+#include <limits.h>
+#include <mach-o/dyld.h>
 #include <math.h>
 #include <spawn.h>
 #include <sys/wait.h>
@@ -64,9 +68,11 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "smc.h"
+#include "fan.h"
 
 #define CONFIG_PATH "/Library/Application Support/ChargeSurf/config"
 #define STATUS_PATH "/Library/Application Support/ChargeSurf/status"
+#define DATA_DIR    "/Library/Application Support/ChargeSurf"
 #define LOG_PATH    "/Library/Logs/ChargeSurf.log"
 #define CONFIG_NOTIFICATION "io.github.mirakoz.chargesurf.config"
 static CFStringRef const kDomain = CFSTR("com.apple.smartcharging.topoffprotection");
@@ -80,6 +86,7 @@ typedef struct {
     long full_charge_at;   // scheduled top-up start (unix time), 0 = none
     int sleep_stop;        // pause charging while the Mac sleeps
     int low_power_below;   // turn Low Power Mode on at or below this percentage on battery, 0 = off
+    FanRequest fan;        // fan speed asked for by the app, rpm 0 = macOS controls it
 } Config;
 enum { MODE_CHARGE, MODE_SAIL };
 
@@ -123,7 +130,7 @@ static void log_msg(const char *fmt, ...) {
 // ---- Config -------------------------------------------------------------------
 
 static Config config_read(void) {
-    Config c = { 60, 80, 1, 35.0, 32.0, 30, 0, 0, -1, 0, 0, 0 };
+    Config c = { 60, 80, 1, 35.0, 32.0, 30, 0, 0, -1, 0, 0, 0, { 0, 0, 0 } };
     FILE *f = fopen(CONFIG_PATH, "r");
     if (f) {
         char line[128];
@@ -142,6 +149,9 @@ static Config config_read(void) {
             else if (!strcmp(k, "full_charge_at")) c.full_charge_at = v > 0 ? (long)v : 0;
             else if (!strcmp(k, "sleep_stop")) c.sleep_stop = v != 0;
             else if (!strcmp(k, "low_power_below")) c.low_power_below = v >= 5 && v <= 95 ? (int)v : 0;
+            else if (!strcmp(k, "fan_rpm")) c.fan.rpm = v > 0 && v <= FAN_MAX ? (int)v : 0;
+            else if (!strcmp(k, "fan_until")) c.fan.until = v > 0 ? (long)v : 0;
+            else if (!strcmp(k, "fan_app")) c.fan.app = v > 0 ? (pid_t)v : 0;
         }
         fclose(f);
     }
@@ -167,7 +177,22 @@ static void config_write(const Config *c) {
     if (c->full_charge_at > 0) fprintf(f, "full_charge_at=%ld\n", c->full_charge_at);
     if (c->sleep_stop) fprintf(f, "sleep_stop=1\n");
     if (c->low_power_below > 0) fprintf(f, "low_power_below=%d\n", c->low_power_below);
+    if (c->fan.rpm > 0) fprintf(f, "fan_rpm=%d\nfan_until=%ld\nfan_app=%d\n", c->fan.rpm, c->fan.until, c->fan.app);
     fclose(f);
+}
+
+// The app may have written the file since it was last read: read it again and change only what is
+// meant. A file that is being written right now lacks its last lines; wait for them.
+static void config_change(Config *mine, void (^change)(Config *)) {
+    change(mine);
+    for (int i = 0; i < 20; i++) {
+        NSString *s = [NSString stringWithContentsOfFile:@CONFIG_PATH encoding:NSUTF8StringEncoding error:nil];
+        if ([s containsString:@"disabled="]) break;
+        usleep(50000);
+    }
+    Config now = config_read();
+    change(&now);
+    config_write(&now);
 }
 
 // ---- Sensors ------------------------------------------------------------------
@@ -424,6 +449,7 @@ static void power_event(void *ref, io_service_t service, natural_t msg, void *ar
     @autoreleasepool {
         if (msg == kIOMessageCanSystemSleep) { IOAllowPowerChange(gRootPort, (long)arg); return; }
         if (msg == kIOMessageSystemWillSleep) {
+            fan_sleep();
             Config c = config_read();
             int pct = 0, ac = 0, charging = 0;
             if (c.sleep_stop && !c.disabled && !c.full_charge && c.full_charge_at == 0
@@ -439,6 +465,7 @@ static void power_event(void *ref, io_service_t service, natural_t msg, void *ar
             IOAllowPowerChange(gRootPort, (long)arg);
             return;
         }
+        if (msg == kIOMessageSystemHasPoweredOn) fan_wake();
         if (msg == kIOMessageSystemHasPoweredOn && g_sleep_pinned) {
             g_sleep_pinned = 0; g_woke = 1;
             notify_post(CONFIG_NOTIFICATION);   // wake the main loop
@@ -467,13 +494,15 @@ static void status_write(int pct, int ac, double t, const char *mode, int target
     fprintf(f, "lower=%d\nupper=%d\nheat_protection=%d\nheat_stop=%.1f\nheat_resume=%.1f\nfull_charge=%d\ndisabled=%d\n",
             c->lower, c->upper, c->heat_enabled, c->heat_stop, c->heat_resume, c->full_charge, c->disabled);
     fprintf(f, "full_charge_at=%ld\nschedule=1\n", c->full_charge_at);   // schedule=1: this daemon knows full_charge_at
-    // features=2: sleep and auto Low Power Mode; 3: macOS calibration (macos_calibration) and log trimming
-    fprintf(f, "sleep_stop=%d\nlow_power_below=%d\nmacos_calibration=%d\nfeatures=3\n", c->sleep_stop, c->low_power_below, calibrating);
+    // features=2: sleep and auto Low Power Mode; 3: macOS calibration (macos_calibration) and log trimming; 5: fan control
+    fprintf(f, "sleep_stop=%d\nlow_power_below=%d\nmacos_calibration=%d\nfeatures=5\n", c->sleep_stop, c->low_power_below, calibrating);
     fclose(f);
     rename(STATUS_PATH ".tmp", STATUS_PATH);
 }
 
-static int run_daemon(void) {
+static FanRequest fan_request(void) { return config_read().fan; }
+
+static int run_daemon(const char *self) {
     signal(SIGTERM, on_signal); signal(SIGINT, on_signal); signal(SIGHUP, on_signal);
     if (!macos_supported()) { log_msg("ERROR: macOS 27 or later is required"); return 2; }
     if (!powerui_client()) { log_msg("ERROR: PowerUI charge-limit client unavailable on this macOS"); return 2; }
@@ -503,6 +532,9 @@ static int run_daemon(void) {
     int calibrating = 0, prev_target = 100; // macOS calibration in progress; last target applied
     time_t last_log_check = 0, log_hit_at = 0;
     pthread_t pt; if (!pthread_create(&pt, NULL, power_thread, NULL)) pthread_detach(pt);
+    fan_init(DATA_DIR, self, fan_request, log_msg);
+    int fan_token = 0;                      // not the main loop's: that one can be busy for minutes
+    notify_register_dispatch(CONFIG_NOTIFICATION, &fan_token, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^(int tk) { (void)tk; fan_changed(); });
     log_msg("started: percent=%d adapter=%d mode=%s%s%s", pct, ac, mode == MODE_CHARGE ? "charging" : "sailing",
             c.full_charge ? " +full_charge" : "", c.disabled ? " +disabled" : "");
 
@@ -512,7 +544,8 @@ static int run_daemon(void) {
             int r = low_power_apply(c.low_power);
             if (r) log_msg("ERROR: could not turn Low Power Mode %s (code %d)", c.low_power ? "on" : "off", r);
             else log_msg("Low Power Mode %s (battery profile)", c.low_power ? "on" : "off");
-            c.low_power = -1; config_write(&c);
+            int done = c.low_power;
+            config_change(&c, ^(Config *x) { if (x->low_power == done) x->low_power = -1; });
         }
         // Scheduled top-up: keep one wake scheduled a minute before the start, and start the
         // top-up when the time comes (up to 90 s early, so a scheduled wake is enough).
@@ -527,7 +560,7 @@ static int run_daemon(void) {
             wake_schedule(wake_at, 1); wake_at = 0;
         }
         if (c.full_charge_at > 0 && time(NULL) >= c.full_charge_at - 90) {
-            c.full_charge = 1; c.full_charge_at = 0; config_write(&c);
+            config_change(&c, ^(Config *x) { x->full_charge = 1; x->full_charge_at = 0; });
             if (wake_at) { wake_schedule(wake_at, 1); wake_at = 0; }
             log_msg("scheduled top-up started");
             if (awake == kIOPMNullAssertionID)
@@ -565,7 +598,7 @@ static int run_daemon(void) {
 
         // Top-up turns itself off once the battery reaches 100%.
         if (c.full_charge && pct >= 100) {
-            c.full_charge = 0; config_write(&c);
+            config_change(&c, ^(Config *x) { x->full_charge = 0; });
             log_msg("top-up complete at %d%%", pct);
         }
         if (c.full_charge != prev_full) {
@@ -665,6 +698,7 @@ static int run_daemon(void) {
             if (token && notify_check(token, &changed) == NOTIFY_STATUS_OK && changed) break;
         }
     }
+    fan_shutdown();
     // Do not leave a low heat-protection limit behind.
     if (hot) { Config d = config_read(); if (!d.full_charge && !d.disabled) set_target(mode == MODE_CHARGE ? d.upper : sail_target); }
     if (wake_at) wake_schedule(wake_at, 1);
@@ -677,12 +711,17 @@ int main(int argc, char **argv) {
     @autoreleasepool {
         const char *cmd = argc > 1 ? argv[1] : "status";
         smc_open();
+        if (!strcmp(cmd, "fan-guard") && geteuid() == 0) return fan_guard(DATA_DIR);
         if (strcmp(cmd, "run") && strcmp(cmd, "status") && strcmp(cmd, "reset")) {
             fprintf(stderr, "usage: %s run | status | reset\n", argv[0]); return 64;
         }
         if (geteuid() != 0 && strcmp(cmd, "status")) { fprintf(stderr, "root required: sudo %s %s\n", argv[0], cmd); return 1; }
-        if (!strcmp(cmd, "run")) return run_daemon();
+        if (!strcmp(cmd, "run")) {
+            char self[PATH_MAX]; uint32_t n = sizeof self;
+            return run_daemon(_NSGetExecutablePath(self, &n) ? argv[0] : self);
+        }
         if (!strcmp(cmd, "reset")) {
+            if (fan_release_left(DATA_DIR) < 0) printf("ERROR: could not give the fan back to macOS; restart the Mac to do it\n");
             int r = release_limit();
             printf(r ? "ERROR: could not release macOS charge limit (code %d)\n" : "macOS charge limit released\n", r);
             return r ? 1 : 0;

@@ -39,21 +39,21 @@
 <header><div class="wrap"><div><h1>ChargeSurf Privacy Policy</h1><p><a class="btn ghost" href="./">ChargeSurf home</a></p></div></div></header>
 <main class="wrap">
 <section>
-<p><em>Last updated: 30 November 2026</em></p>
+<p><em>Last updated: 15 December 2026</em></p>
 <h2>Summary</h2>
 <p>ChargeSurf does not collect, send or sell any data. The app, its background service and its widget never contact a server. There is no account, no analytics and no crash reporting in the app.</p>
 <h2>What stays on your Mac</h2>
 <ul>
 <li><code>/Library/Application Support/ChargeSurf/config</code> and <code>status</code>: your charge settings and the background service's current state.</li>
 <li><code>/Library/Logs/ChargeSurf.log</code>: the background service's log (limit changes, heat protection, errors).</li>
-<li><code>~/Library/Application Support/ChargeSurf/</code>: power history (<code>power-history.csv</code>), daily statistics and badges (<code>daily-stats.json</code>) and the data the widget shows (<code>widget.json</code>).</li>
+<li><code>~/Library/Application Support/ChargeSurf/</code>: power history (<code>power-history.csv</code>), daily statistics and badges (<code>daily-stats.json</code>), temperature and fan history (<code>thermal-history.csv</code>, <code>thermal-daily.json</code>), the charge levels of devices charged from the Mac (<code>device-charges.csv</code>) and the data the widget shows (<code>widget.json</code>).</li>
 <li>App preferences (such as temperature unit and the "Full by" time) in macOS's standard preferences for the app.</li>
 </ul>
 <p>Uninstalling with <code>sudo ./uninstall.sh</code> removes the app and the background service with its settings. It keeps the log at <code>/Library/Logs/ChargeSurf.log</code> and the folder in your user Library; you can delete both yourself.</p>
 <h2>This website</h2>
 <p>The project page counts page views with <a href="https://www.goatcounter.com">GoatCounter</a>, without cookies and without personal data. GitHub hosts the site and the code; GitHub's own privacy statement applies there.</p>
 <h2>Sharing</h2>
-<p>The Stats page can create an image or text you choose to share or copy. Nothing is shared unless you do it yourself.</p>
+<p>The History page can create an image you choose to share or copy. Nothing is shared unless you do it yourself.</p>
 <h2>Contact</h2>
 <p>Questions: open an issue or a discussion at <a href="https://github.com/mirakoz/ChargeSurf">github.com/mirakoz/ChargeSurf</a>.</p>
 </section>

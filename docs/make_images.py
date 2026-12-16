@@ -28,6 +28,13 @@ def shot(name):
     return Image.open(SHOTS / f"{name}.png").convert("RGBA")
 
 
+def trimmed(im, margin=44):
+    """Without the empty space at the bottom."""
+    bg = Image.new("RGB", im.size, im.convert("RGB").getpixel((im.width // 2, im.height - 4)))
+    box = ImageChops.difference(im.convert("RGB"), bg).getbbox()
+    return im.crop((0, 0, im.width, min(im.height, box[3] + margin))) if box else im
+
+
 def rounded(im, r):
     mask = Image.new("L", im.size, 0)
     ImageDraw.Draw(mask).rounded_rectangle([0, 0, im.width - 1, im.height - 1], r, fill=255)
@@ -240,6 +247,30 @@ def stats_widget(theme):
     c.convert("RGB").save(OUT / f"stats-widget-{theme}.png", optimize=True)
 
 
+def temperature(theme):
+    """The Temperature page with and without a fan, and the panel while its cards are edited."""
+    dark = theme == "dark"
+    bg = (13, 17, 23, 255) if dark else (255, 255, 255, 255)
+    fg = (230, 237, 243) if dark else (31, 35, 40)
+    sub = (139, 148, 158) if dark else (101, 109, 118)
+    s = 0.8
+    items = [(n, t, trimmed(shot(f"{n}-{theme}"), 28 if n == "edit" else 44)) for n, t in
+             (("temp-fan", "Temperature, with a fan"), ("temp-nofan", "Temperature, without a fan"), ("edit", "Editing the panel"))]
+    items = [(n, t, p.resize((int(p.width * s), int(p.height * s)), Image.LANCZOS)) for n, t, p in items]
+    gap, top = 56, 100
+    W = gap + sum(p.width + gap for _, _, p in items)
+    H = top + max(p.height for _, _, p in items) + 70
+    c = Image.new("RGBA", (W, H), bg)
+    d = ImageDraw.Draw(c)
+    x = gap
+    for _, t, p in items:
+        d.text((x + p.width // 2, 36), t, font=font(30, "Semibold"), fill=fg, anchor="mt")
+        paste_with_shadow(c, p, (x, top), radius=18, blur=16, offset=(0, 6), alpha=60 if not dark else 140)
+        x += p.width + gap
+    d.text((W // 2, H - 28), "Rendered from the app with sample values", font=font(22), fill=sub, anchor="mb")
+    c.convert("RGB").save(OUT / f"temperature-{theme}.png", optimize=True)
+
+
 # ---------------------------------------------------------------- surfing animation
 
 MODES = {
@@ -354,6 +385,7 @@ if __name__ == "__main__":
         power(th)
         devices(th)
         stats_widget(th)
+        temperature(th)
     surfing_gif()
     for p in sorted(OUT.iterdir()):
         print(p.name, p.stat().st_size // 1024, "KB")

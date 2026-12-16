@@ -10,6 +10,7 @@ trap 'rm -rf "${SHOTS:?}"' EXIT
 LOC="-AppleLanguages (en) -AppleLocale en_US -display.temperatureUnit c"   # English text, decimal points, °C
 # The menu bar as the README shows it, whatever this Mac's own choice: status word and percentage, with times.
 LOC="$LOC -menubar.style text -menubar.icon 1 -menubar.percent 1 -menubar.timeOnBattery 1 -menubar.timeCharging 1"
+LOC="$LOC -fan.speed 3500 -fan.minutes 30"      # not this Mac's own fan setting
 for theme in light dark; do
   flag=""; [ "$theme" = dark ] && flag=--dark
   for demo in sailing charging heat battery; do
@@ -21,6 +22,9 @@ for theme in light dark; do
   "$APP" --preview "$SHOTS/settings-$theme.png" --page settings --demo sailing $flag $LOC
   "$APP" --preview "$SHOTS/onboarding-$theme.png" --page onboarding --demo sailing $flag $LOC
   "$APP" --preview "$SHOTS/stats-$theme.png" --page stats --demo sailing $flag $LOC
+  "$APP" --preview "$SHOTS/temp-fan-$theme.png" --page temperature --demo sailing --fan-state manual $flag $LOC
+  "$APP" --preview "$SHOTS/temp-nofan-$theme.png" --page temperature --demo sailing --no-fan $flag $LOC
+  "$APP" --preview "$SHOTS/edit-$theme.png" --page main --demo sailing --edit $flag $LOC
 done
 # The widget: its views compiled into a small preview app (an app bundle, for the English strings).
 WP="$SHOTS/WidgetPreview.app/Contents"

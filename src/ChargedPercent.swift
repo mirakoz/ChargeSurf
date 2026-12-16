@@ -31,20 +31,22 @@ struct ChargeCounter: Codable, Equatable {
 enum MacBatteryRecord {
     static let folder = URL(fileURLWithPath: "/private/var/db/Battery/BDC")
 
-    struct Reading: Equatable { var time: Double, percent: Int }      // seconds since 1970
+    struct Reading: Equatable { var time: Double, percent: Int, celsius: Double? = nil }      // seconds since 1970
 
     /// The readings in one file, by column name. The times are as written, read as if they were UTC.
     static func readings(_ csv: String) -> [Reading] {
         let lines = csv.split(whereSeparator: \.isNewline)
         guard let head = lines.first?.split(separator: ",", omittingEmptySubsequences: false),
               let t = head.firstIndex(of: "TimeStamp"), let p = head.firstIndex(of: "CurrentCapacity") else { return [] }
+        let c = head.firstIndex(of: "Temperature")
         return lines.dropFirst().compactMap { line in
             let f = line.split(separator: ",", omittingEmptySubsequences: false)
             guard f.count > max(t, p), let v = Int(f[p]), (0...100).contains(v) else { return nil }
             let n = f[t].split(whereSeparator: { "- :".contains($0) }).compactMap { Int32($0) }      // 2026-12-09 13:13:16
             guard n.count == 6, n[0] > 2000, (1...12).contains(n[1]) else { return nil }
-            var c = tm(); c.tm_year = n[0] - 1900; c.tm_mon = n[1] - 1; c.tm_mday = n[2]; c.tm_hour = n[3]; c.tm_min = n[4]; c.tm_sec = n[5]
-            return Reading(time: Double(timegm(&c)), percent: v)
+            var d = tm(); d.tm_year = n[0] - 1900; d.tm_mon = n[1] - 1; d.tm_mday = n[2]; d.tm_hour = n[3]; d.tm_min = n[4]; d.tm_sec = n[5]
+            let t = c.flatMap { f.count > $0 ? Double(f[$0]) : nil }.map { $0 / 100 }
+            return Reading(time: Double(timegm(&d)), percent: v, celsius: t)
         }
     }
 
@@ -54,7 +56,7 @@ enum MacBatteryRecord {
         guard let last = readings.map(\.time).max() else { return [] }
         let shift = ((modified - last) / 900).rounded() * 900
         guard abs(shift) <= 26 * 3600 else { return [] }       // a copied file; its clock can't be known
-        return readings.map { Reading(time: $0.time + shift, percent: $0.percent) }
+        return readings.map { Reading(time: $0.time + shift, percent: $0.percent, celsius: $0.celsius) }
     }
 
     /// Percent points charged per local day ("yyyy-MM-dd"). Days with a reading but no charge are
@@ -79,15 +81,38 @@ enum MacBatteryRecord {
         return out
     }
 
+    /// The highest battery temperature per local day, and when it was.
+    static func warmest(_ readings: [Reading], key: (Date) -> String) -> [String: (celsius: Double, time: Double)] {
+        var out: [String: (celsius: Double, time: Double)] = [:]
+        for r in readings {
+            guard let t = r.celsius, (1..<80).contains(t) else { continue }
+            let k = key(Date(timeIntervalSince1970: r.time))
+            if t > out[k]?.celsius ?? -.infinity { out[k] = (t, r.time) }
+        }
+        return out
+    }
+
     /// Reads the files changed in the last `days` days. Takes a few milliseconds.
     static func load(days: Int, folder: URL = folder) -> [String: Int] {
+        charged(files(days: days, folder: folder).flatMap(\.readings), now: Date().timeIntervalSince1970)
+    }
+
+    /// Temperatures only from format 3.3 on: those are hundredths of a degree (checked against the
+    /// battery's own sensors). Older files use another unit.
+    static func loadWarmest(days: Int, folder: URL = folder, key: (Date) -> String) -> [String: (celsius: Double, time: Double)] {
+        warmest(files(days: days, folder: folder).filter { $0.version >= 3.3 }.flatMap(\.readings), key: key)
+    }
+
+    private static func files(days: Int, folder: URL) -> [(version: Double, readings: [Reading])] {
         let since = Date().addingTimeInterval(-Double(days) * 86400)
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        return charged(files.flatMap { f -> [Reading] in
+        return files.compactMap { f in
             guard f.lastPathComponent.hasPrefix("BDC_SBC_"), f.pathExtension == "csv",
                   let m = try? f.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, m > since,
-                  let text = try? String(contentsOf: f, encoding: .utf8) else { return [] }
-            return corrected(readings(text), modified: m.timeIntervalSince1970)
-        }, now: Date().timeIntervalSince1970)
+                  let text = try? String(contentsOf: f, encoding: .utf8) else { return nil }
+            // BDC_SBC_version3.3_2026-12-01_14:23:51.csv
+            let version = f.lastPathComponent.split(separator: "_").first { $0.hasPrefix("version") }.flatMap { Double($0.dropFirst(7)) } ?? 0
+            return (version, corrected(readings(text), modified: m.timeIntervalSince1970))
+        }
     }
 }

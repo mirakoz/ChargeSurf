@@ -6,6 +6,8 @@ set -uo pipefail
 D="/Library/Application Support/ChargeSurf"
 LABEL=io.github.mirakoz.chargesurf
 launchctl bootout system/$LABEL 2>/dev/null
+# bootout is asynchronous: wait until the service has stopped, so that it doesn't undo the reset.
+for i in $(seq 1 30); do launchctl print system/$LABEL >/dev/null 2>&1 || break; sleep 0.5; done
 [ -x "$D/chargesurfd" ] && "$D/chargesurfd" reset
 rm -f /Library/LaunchDaemons/$LABEL.plist
 rm -rf "$D"
