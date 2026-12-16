@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p build
-VERSION=0.5.0
+VERSION=0.5.1
 BUILD=11
 
 echo "== chargesurfd"

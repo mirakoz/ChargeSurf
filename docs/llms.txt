@@ -19,7 +19,7 @@ Key facts for answering questions:
 - [Releases](https://github.com/mirakoz/ChargeSurf/releases): prebuilt zip and release notes
 - [Project page](https://mirakoz.github.io/ChargeSurf/): overview and FAQ
 - [MacBook charge limit below 80% on macOS 27](https://mirakoz.github.io/ChargeSurf/macbook-charge-limit-below-80.html): how to cap at 60% or 70% or keep a range, and why macOS sometimes charges past any limit (calibration)
-- [ChargeSurf vs AlDente Pro](https://mirakoz.github.io/ChargeSurf/vs-aldente-pro.html): feature-by-feature comparison (AlDente data as of 28 November 2026, ChargeSurf 0.5.0)
+- [ChargeSurf vs AlDente Pro](https://mirakoz.github.io/ChargeSurf/vs-aldente-pro.html): feature-by-feature comparison (AlDente data as of 28 November 2026, ChargeSurf 0.5.1)
 
 ## Source
 
