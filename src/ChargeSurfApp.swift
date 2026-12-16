@@ -112,19 +112,22 @@ enum Pref {
     static let section = "window.section"
     static let fullByDays = "fullBy.days"           // repeat on these weekdays (bit 0 = Sunday ... bit 6 = Saturday), 0 = once
     static let lowBattery = "notify.lowBattery"     // notify on battery at or below this percentage, 0 = off
+    static let notifyCalibration = "notify.calibration"       // notify when macOS starts calibrating, on by default
+    static let calibrationNotified = "notify.calibrationAt"   // when that was last shown (unix time)
 }
 
 // MARK: - Notifications
 
-/// "Fully charged" notifications for devices on the USB-C ports.
+/// Notifications: a device is full, the battery is low, macOS calibrates the battery.
 final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     static let shared = Notifier()
     static var enabled: Bool { UserDefaults.standard.object(forKey: Pref.notifyFull) as? Bool ?? true }
+    static var calibrationEnabled: Bool { UserDefaults.standard.object(forKey: Pref.notifyCalibration) as? Bool ?? true }
 
     func setUp() {
         let c = UNUserNotificationCenter.current()
         c.delegate = self
-        if Notifier.enabled || UserDefaults.standard.integer(forKey: Pref.lowBattery) > 0 {
+        if Notifier.enabled || Notifier.calibrationEnabled || UserDefaults.standard.integer(forKey: Pref.lowBattery) > 0 {
             c.requestAuthorization(options: [.alert, .sound]) { _, _ in }
         }
     }
@@ -135,6 +138,14 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         content.body = timeLeft.map { L("About %@ left. Plug in your Mac soon.", duration($0)) } ?? L("Plug in your Mac soon.")
         content.sound = .default
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "low-battery", content: content, trigger: nil))
+    }
+
+    /// Information, nothing to do: no sound.
+    func calibrating() {
+        let content = UNMutableNotificationContent()
+        content.title = L("macOS is calibrating the battery")
+        content.body = L("It charges to 100% this time and ignores the charge limit. ChargeSurf can't prevent this.")
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "calibration", content: content, trigger: nil))
     }
 
     func deviceFull(_ name: String, id: String) {
@@ -902,7 +913,7 @@ final class Model: ObservableObject {
         if live { lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
         readBattery()
         readDevices()
-        if live { recordStats(); readThermal(); readFanState(); updateFullBy(); updateWidget(); checkLowBattery() }
+        if live { recordStats(); readThermal(); readFanState(); updateFullBy(); updateWidget(); checkLowBattery(); checkCalibration() }
         if live, Date().timeIntervalSince1970 - lastBlockersRead > 15 {
             lastBlockersRead = Date().timeIntervalSince1970
             let b = readSleepBlockers()
@@ -1193,6 +1204,18 @@ final class Model: ObservableObject {
             Notifier.shared.lowBattery(percent, timeLeft: timeToEmpty)
         }
     }
+
+    /// A notification when macOS starts to calibrate the battery. Unplugging, plugging in again or
+    /// reopening the app during the same calibration must not repeat it, so at most one in 12 hours.
+    private func checkCalibration() {
+        guard macosCalibrating, Notifier.calibrationEnabled else { return }
+        let now = Date().timeIntervalSince1970, last = UserDefaults.standard.double(forKey: Pref.calibrationNotified)
+        guard Model.calibrationNoticeDue(last: last, now: now) else { return }
+        UserDefaults.standard.set(now, forKey: Pref.calibrationNotified)
+        Notifier.shared.calibrating()
+    }
+    /// A time in the future (the clock was set back) doesn't count.
+    nonisolated static func calibrationNoticeDue(last: Double, now: Double) -> Bool { last > now || now - last >= 12 * 3600 }
 
     private static func smartBattery(_ key: String) -> Any? {
         let s = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
@@ -2458,6 +2481,7 @@ struct GeneralSettings: View {
     @AppStorage(Pref.timeCharging) private var showTimeCharging = false
     @AppStorage(Pref.notifyFull) private var notifyFull = true
     @AppStorage(Pref.lowBattery) private var lowBattery = 0
+    @AppStorage(Pref.notifyCalibration) private var notifyCalibration = true
     @AppStorage(Pref.style) private var menuStyle = "icon"
     @AppStorage(Pref.tempUnit) private var tempUnit = ""
 
@@ -2520,6 +2544,13 @@ struct GeneralSettings: View {
                 .onChange(of: lowBattery) { _, v in if v > 0 { Notifier.shared.setUp() } }
             } footer: {
                 Text(L("On battery power, once each time the battery drops to that level."))
+            }
+            Section {
+                Toggle(L("Notify me when macOS calibrates the battery"), isOn: $notifyCalibration)
+                    .toggleStyle(FormSwitch())
+                    .onChange(of: notifyCalibration) { _, on in if on { Notifier.shared.setUp() } }
+            } footer: {
+                Text(L("macOS then charges to 100% and ignores the charge limit."))
             }
             Section {
                 Toggle(L("Notify me when a device is fully charged"), isOn: $notifyFull)
@@ -3770,10 +3801,10 @@ struct ChargeSurfApp: App {
     init() {
         // --preview out.png [--page main|battery|power|devices|history|temperature|settings|advanced|onboarding|menubar] [--dark] [--demo sailing|charging|heat|battery|lowpower [--no-fan]]: render to PNG and exit.
         let args = CommandLine.arguments
-        // --notify-test: ask for permission if needed and show a sample "fully charged" notification.
+        // --notify-test [calibration]: ask for permission if needed and show a sample notification.
         if args.contains("--notify-test") {
             Notifier.shared.setUp()
-            Notifier.shared.deviceFull("iPhone", id: "test")
+            if args.contains("calibration") { Notifier.shared.calibrating() } else { Notifier.shared.deviceFull("iPhone", id: "test") }
             RunLoop.main.run(until: Date().addingTimeInterval(4))
             exit(0)
         }

@@ -427,3 +427,8 @@
 "once it has cooled" = "冷えてから";
 "once plugged in" = "電源接続後";
 "slightly warm" = "やや高温";
+
+/* Notification when macOS calibrates the battery */
+"It charges to 100% this time and ignores the charge limit. ChargeSurf can't prevent this." = "今回は充電上限を無視して100%まで充電します。ChargeSurfでは止められません。";
+"Notify me when macOS calibrates the battery" = "macOSがバッテリーを調整するときに通知";
+"macOS then charges to 100% and ignores the charge limit." = "その間、macOSは充電上限を無視して100%まで充電します。";

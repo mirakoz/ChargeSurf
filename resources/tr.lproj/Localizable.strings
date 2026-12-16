@@ -445,3 +445,8 @@
 "once it has cooled" = "soğuyunca";
 "once plugged in" = "prize takınca";
 "slightly warm" = "biraz ısındı";
+
+/* Notification when macOS calibrates the battery */
+"It charges to 100% this time and ignores the charge limit. ChargeSurf can't prevent this." = "Bu sefer %100'e kadar şarj eder ve şarj sınırını yok sayar. ChargeSurf bunu engelleyemez.";
+"Notify me when macOS calibrates the battery" = "macOS pili kalibre etmeye başlayınca bana bildir";
+"macOS then charges to 100% and ignores the charge limit." = "macOS bu sırada %100'e kadar şarj eder ve şarj sınırını yok sayar.";
