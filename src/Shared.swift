@@ -31,12 +31,25 @@ func readKeyValues(_ path: String) -> [String: String] {
     return d
 }
 
+/// When the Mac last woke up, dark wakes included; nil if it has not slept since it started.
+func lastWake() -> Date? {
+    var t = timeval(), size = MemoryLayout<timeval>.size
+    guard sysctlbyname("kern.waketime", &t, &size, nil, 0) == 0, t.tv_sec > 0 else { return nil }
+    return Date(timeIntervalSince1970: Double(t.tv_sec))
+}
+
 /// True when the daemon wrote its status file recently (it writes every `interval` seconds).
-func daemonIsAlive(_ status: [String: String], interval: Int) -> Bool {
+/// The daemon sleeps with the Mac, so after a wake the file is old until its next write:
+/// for that long, an old file says nothing about the daemon.
+func daemonIsAlive(_ status: [String: String], interval: Int, now: Date = Date(), woke: Date? = lastWake()) -> Bool {
     guard let z = status["time"] else { return false }
     let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HH:mm:ss"
     guard let t = f.date(from: z) else { return false }
-    return Date().timeIntervalSince(t) < Double(max(interval, 30) * 3)
+    let every = Double(max(interval, 30))
+    if now.timeIntervalSince(t) < every * 3 { return true }
+    guard let woke else { return false }
+    let awake = now.timeIntervalSince(woke)
+    return awake >= 0 && awake < every + 15
 }
 
 /// The daemon's modes, as the panel, the menu bar and the widget show them.

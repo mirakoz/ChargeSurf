@@ -442,6 +442,7 @@ static int calibration_in_log(void) {
 static pthread_mutex_t gApply = PTHREAD_MUTEX_INITIALIZER;
 static volatile int g_sleep_pinned = 0;   // limit pinned for sleep; the main loop leaves it alone
 static volatile int g_woke = 0;           // set on wake; the main loop re-applies its target
+static volatile int g_refresh = 0;        // set on wake; the main loop stops waiting and writes a new status
 static io_connect_t gRootPort = 0;
 
 static void power_event(void *ref, io_service_t service, natural_t msg, void *arg) {
@@ -465,7 +466,7 @@ static void power_event(void *ref, io_service_t service, natural_t msg, void *ar
             IOAllowPowerChange(gRootPort, (long)arg);
             return;
         }
-        if (msg == kIOMessageSystemHasPoweredOn) fan_wake();
+        if (msg == kIOMessageSystemHasPoweredOn) { fan_wake(); g_refresh = 1; }
         if (msg == kIOMessageSystemHasPoweredOn && g_sleep_pinned) {
             g_sleep_pinned = 0; g_woke = 1;
             notify_post(CONFIG_NOTIFICATION);   // wake the main loop
@@ -691,12 +692,14 @@ static int run_daemon(const char *self) {
             log_msg("summary: percent=%d adapter=%d %.1f C mode=%s target=%d macos=%d", pct, ac, t, mode_name, target, registered);
             last_summary = time(NULL);
         }
-        // The app posts a notification after changing settings; wake up right away.
-        for (int i = 0; i < c.interval && !stop_requested; i++) {
+        // The app posts a notification after changing settings; wake up right away. The same
+        // after the Mac has slept: the status file is as old as the sleep was long.
+        for (int i = 0; i < c.interval && !stop_requested && !g_refresh; i++) {
             sleep(1);
             int changed = 0;
             if (token && notify_check(token, &changed) == NOTIFY_STATUS_OK && changed) break;
         }
+        g_refresh = 0;
     }
     fan_shutdown();
     // Do not leave a low heat-protection limit behind.
