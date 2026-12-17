@@ -1805,6 +1805,29 @@ extension EnvironmentValues {
     }
 }
 
+/// False while nobody can see the window the view is in: it is minimized, covered or on another
+/// Space. Its pages then stay as they were last drawn.
+private struct WindowShownKey: EnvironmentKey { static let defaultValue = true }
+extension EnvironmentValues {
+    var windowShown: Bool {
+        get { self[WindowShownKey.self] }
+        set { self[WindowShownKey.self] = newValue }
+    }
+}
+
+/// Content that is made again only when `key` changes, and not at all while the window can't be
+/// seen. The model publishes every 3 seconds, and the charts cost far more than the numbers in them.
+/// `key` must name everything the content shows, the page's own state included.
+struct Held<Key: Equatable & Sendable, Content: View>: View, Equatable {
+    let shown: Bool, key: Key
+    @ViewBuilder let content: () -> Content
+
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.shown == b.shown && (!a.shown || a.key == b.key)
+    }
+    var body: some View { content() }
+}
+
 /// --preview --contrast forces the Increase Contrast look (the system value cannot be set).
 private struct ForceContrastKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
@@ -1976,6 +1999,7 @@ struct StatsPage: View {
     var back: (() -> Void)? = nil
     @State private var period = CommandLine.arguments.contains("--month") ? 30 : 7      // --month: for --preview
     @State private var copied = false
+    @Environment(\.windowShown) private var windowShown
 
     var summary: StatsSummary { StatsSummary(m.stats, days: period) }
 
@@ -1987,7 +2011,24 @@ struct StatsPage: View {
         ] }
     }
 
+    private struct Shown: Equatable, Sendable {
+        let stats: [String: DayStats], period: Int, copied: Bool, lower: Int, upper: Int, health: Int?, cycles: Int?, day: String
+    }
+
     var body: some View {
+        // Today's seconds grow with every refresh; the page shows minutes.
+        let stats = m.stats.mapValues { d in
+            var d = d
+            for k in [\DayStats.inRange, \.high, \.other, \.battery] { d[keyPath: k] = (d[keyPath: k] / 60).rounded(.down) }
+            d.heat = d.heat.map { ($0 / 60).rounded(.down) }
+            return d
+        }
+        Held(shown: windowShown, key: Shown(stats: stats, period: period, copied: copied, lower: m.settings.lower, upper: m.settings.upper,
+                                            health: m.health?.maxCapacity, cycles: m.cycles, day: StatsLog.key(Date()))) { page }
+            .equatable()
+    }
+
+    @ViewBuilder private var page: some View {
         let s = summary
         VStack(alignment: .leading, spacing: 12) {
             if let back {
@@ -2805,6 +2846,7 @@ struct CheckRow: View {
 
 struct PowerPage: View {
     @EnvironmentObject var m: Model
+    @Environment(\.windowShown) private var windowShown
     var openSettings: () -> Void
 
     func flow(_ p: PowerNow) -> (String, String) {
@@ -2852,7 +2894,18 @@ struct PowerPage: View {
         return r
     }
 
+    private struct Shown: Equatable, Sendable {
+        let sample: Double?, count: Int, now: PowerNow?, charger: ChargerInfo?, onBattery: Bool, blockers: [SleepBlocker], minute: Int
+    }
+
     var body: some View {
+        Held(shown: windowShown, key: Shown(sample: m.samples.last?.ts, count: m.samples.count, now: m.powerNow, charger: m.charger,
+                                            onBattery: m.power == .battery, blockers: m.sleepBlockers,
+                                            minute: Int(Date().timeIntervalSince1970 / 60))) { page }
+            .equatable()
+    }
+
+    @ViewBuilder private var page: some View {
         let now = Date().timeIntervalSince1970
         VStack(alignment: .leading, spacing: 14) {
             // Now
@@ -3206,25 +3259,31 @@ struct WindowSection: Identifiable {
 /// The main window: five pages, and the settings (General, Advanced) below them; ⌘, opens General.
 ///
 /// SwiftUI keeps a closed window and goes on updating what is in it, so the pages are taken out
-/// while the window is closed: no charts are drawn that nobody sees.
+/// while the window is closed: no charts are drawn that nobody sees. While it is open but can't be
+/// seen, the pages stay but their charts are not drawn again (`Held`): taking them out would leave an
+/// empty window in Mission Control and Stage Manager, and lose the scroll position.
 struct MainWindow: View {
     @State private var open = true
+    @State private var shown = true
 
     var body: some View {
         Group { if open { MainWindowContent() } else { Color.clear } }
             .frame(minWidth: 680, minHeight: 560)
-            .background(WindowWatcher(open: $open))
+            .environment(\.windowShown, shown)
+            .background(WindowWatcher(open: $open, shown: $shown))
             .onAppear { updateDockIcon(appearing: true) }
             .onDisappear { updateDockIcon(appearing: false) }
     }
 }
 
-/// Tells whether the window it is in is open. A covered window, or one on another Space, is.
+/// Tells whether the window it is in is open (a covered or minimized window, or one on another
+/// Space, is), and whether any of it can be seen.
 struct WindowWatcher: NSViewRepresentable {
     @Binding var open: Bool
+    @Binding var shown: Bool
 
     final class Watcher: NSView {
-        var changed: ((Bool) -> Void)?
+        var changed: ((_ open: Bool, _ shown: Bool) -> Void)?
         private var visible: NSKeyValueObservation?
         private var tokens: [NSObjectProtocol] = []
         override func viewDidMoveToWindow() {
@@ -3233,18 +3292,25 @@ struct WindowWatcher: NSViewRepresentable {
             // notifications are a second chance, so that an open window is never left empty.
             visible = window?.observe(\.isVisible) { [weak self] _, _ in DispatchQueue.main.async { self?.check() } }
             guard let window else { return }
-            for name in [NSWindow.willCloseNotification, NSWindow.didBecomeKeyNotification, NSWindow.didChangeOcclusionStateNotification] {
+            for name in [NSWindow.willCloseNotification, NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification,
+                         NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification, NSWindow.didChangeOcclusionStateNotification] {
                 tokens.append(NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
                     DispatchQueue.main.async { self?.check() }
                 })
             }
         }
-        private func check() { if let w = window { changed?(w.isVisible || w.isMiniaturized) } }
+        private func check() {
+            guard let w = window else { return }
+            // The key window counts as seen whatever macOS says, so that a window in use never stands still.
+            changed?(w.isVisible || w.isMiniaturized, !w.isMiniaturized && (w.isKeyWindow || w.occlusionState.contains(.visible)))
+        }
         deinit { tokens.forEach(NotificationCenter.default.removeObserver) }
     }
 
     func makeNSView(context: Context) -> Watcher { Watcher() }
-    func updateNSView(_ v: Watcher, context: Context) { v.changed = { if open != $0 { open = $0 } } }
+    func updateNSView(_ v: Watcher, context: Context) {
+        v.changed = { if open != $0 { open = $0 }; if shown != $1 { shown = $1 } }
+    }
 }
 
 struct MainWindowContent: View {

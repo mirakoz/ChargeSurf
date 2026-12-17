@@ -24,6 +24,7 @@ struct ThermalTile: View {
 
 struct ThermalPage: View {
     @EnvironmentObject var m: Model
+    @Environment(\.windowShown) private var windowShown
     @AppStorage(Pref.tempUnit) private var tempUnit = ""
     @State private var period = CommandLine.arguments.contains("--month") ? 30 : CommandLine.arguments.contains("--week") ? 7 : 1      // the flags: for --preview
 
@@ -55,7 +56,8 @@ struct ThermalPage: View {
                                hasFan: m.hasFan, noFan: m.fanCount == 0, fahrenheit: useFahrenheit, day: StatsLog.key(Date()))
                 .equatable()
         }
-        .onAppear { m.thermalPageOpen = true }
+        .onAppear { m.thermalPageOpen = windowShown }
+        .onChange(of: windowShown) { _, now in m.thermalPageOpen = now }
         .onDisappear { m.thermalPageOpen = false }
     }
 
