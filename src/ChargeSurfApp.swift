@@ -1991,8 +1991,8 @@ struct StatsBar: Identifiable {
 struct StatsPage: View {
     @EnvironmentObject var m: Model
     var back: (() -> Void)? = nil
-    @State private var period = CommandLine.arguments.contains("--month") ? 30 : CommandLine.arguments.contains("--week") ? 7 : 1      // the flags: for --preview
-    @State private var copied = false
+    @ViewState private var period = CommandLine.arguments.contains("--month") ? 30 : CommandLine.arguments.contains("--week") ? 7 : 1      // the flags: for --preview
+    @ViewState private var copied = false
     @Environment(\.windowShown) private var windowShown
 
     var summary: StatsSummary { StatsSummary(m.stats, days: period) }
@@ -2343,7 +2343,7 @@ struct LinkRow: View {
     let title: String, icon: String
     var external = false
     let action: () -> Void
-    @State private var hover = false
+    @ViewState private var hover = false
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
@@ -2364,7 +2364,7 @@ struct LinkRow: View {
 /// A row that copies a chargesurf:// link to the clipboard.
 struct CopyLinkRow: View {
     let title: String, link: String
-    @State private var copied = false
+    @ViewState private var copied = false
     var body: some View {
         Button {
             NSPasteboard.general.clearContents()
@@ -2532,7 +2532,7 @@ struct AdvancedSettings: View {
     @EnvironmentObject var m: Model
     @AppStorage(Pref.hardwarePercent) private var hardware = false
     @AppStorage(Pref.tempUnit) private var tempUnit = ""
-    @State private var confirmUninstall = false
+    @ViewState private var confirmUninstall = false
 
     var serviceState: String {
         if m.daemonAlive { return m.needsUpdate ? L("Needs an update") : L("Running") }
@@ -3149,8 +3149,8 @@ struct WindowSection: Identifiable {
 /// seen, the pages stay but their charts are not drawn again (`Held`): taking them out would leave an
 /// empty window in Mission Control and Stage Manager, and lose the scroll position.
 struct MainWindow: View {
-    @State private var open = true
-    @State private var shown = true
+    @ViewState private var open = true
+    @ViewState private var shown = true
 
     var body: some View {
         Group { if open { MainWindowContent() } else { Color.clear } }
@@ -3260,7 +3260,7 @@ struct MainWindowDetail: View {
 struct BatteryPage: View {
     @EnvironmentObject var m: Model
     @AppStorage(Pref.tempUnit) private var tempUnit = ""
-    @State private var confirmPause = false
+    @ViewState private var confirmPause = false
 
     var body: some View {
         Form {
@@ -3616,7 +3616,7 @@ struct OnboardingView: View {
     @AppStorage(Pref.onboardingDone) private var done = false
     @AppStorage(Pref.style) private var style = "icon"
     @AppStorage(Pref.tempUnit) private var tempUnit = ""
-    @State private var others: [String] = []
+    @ViewState private var others: [String] = []
 
     /// The first check that fails, as one sentence and the button that fixes it. Checks run quietly.
     var issue: (text: String, button: String, action: () -> Void)? {

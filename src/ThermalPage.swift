@@ -26,7 +26,7 @@ struct ThermalPage: View {
     @EnvironmentObject var m: Model
     @Environment(\.windowShown) private var windowShown
     @AppStorage(Pref.tempUnit) private var tempUnit = ""
-    @State private var period = CommandLine.arguments.contains("--month") ? 30 : CommandLine.arguments.contains("--week") ? 7 : 1      // the flags: for --preview
+    @ViewState private var period = CommandLine.arguments.contains("--month") ? 30 : CommandLine.arguments.contains("--week") ? 7 : 1      // the flags: for --preview
 
     private func heatLevel(_ n: Int) -> (String, Color) {
         switch n {

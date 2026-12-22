@@ -12,7 +12,7 @@ struct PanelTile: View {
     var tint: Color = .orbit
     var active = false                  // the thing it stands for is on
     var action: (() -> Void)? = nil
-    @State private var hover = false
+    @ViewState private var hover = false
 
     var body: some View {
         Button { action?() } label: {
@@ -294,9 +294,9 @@ struct Panel: View {
     @Environment(\.openWindow) private var openWindow
     @AppStorage(Pref.panelCards) private var stored = ""
     @AppStorage(Pref.hardwarePercent) private var hardware = false
-    @State private var editing = CommandLine.arguments.contains("--edit")       // for --preview
-    @State private var frames: [PanelCard: CGRect] = [:]
-    @State private var moving: CardDrag?
+    @ViewState private var editing = CommandLine.arguments.contains("--edit")       // for --preview
+    @ViewState private var frames: [PanelCard: CGRect] = [:]
+    @ViewState private var moving: CardDrag?
     private var dragged: PanelCard? { moving?.card }
 
     private var cards: [PanelCard] {

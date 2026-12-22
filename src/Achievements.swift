@@ -93,6 +93,11 @@ struct BatteryRecord {
         guard !d.0.isEmpty, d.0 < d.1 else { return nil }
         return (Self.date(d.0)..<Self.date(d.1)).formatted(.interval.day().month(.abbreviated).year())
     }
+    /// "Dec 22, 2026": the day of the last reading. The battery's cycles are older than the
+    /// record, so a span under them would read as the time those cycles took.
+    private var readingDay: String? {
+        allDays.1.isEmpty ? nil : Self.date(allDays.1).formatted(.dateTime.day().month(.abbreviated).year())
+    }
 
     /// One achievement as the page and its card show it.
     struct Achievement: Identifiable {
@@ -111,7 +116,7 @@ struct BatteryRecord {
         if let health, let cycles {
             let t = toward(Self.cycleGoals, done: Double(cycles), at: Double(cycles))
             out.append(Achievement(kind: .health, value: pct(health), note: L("after %d cycles", cycles), next: t.goal.map { L("%d cycles", $0) }, progress: t.progress,
-                                   sentence: L("battery health after %d cycles", cycles), dates: span(allDays)))
+                                   sentence: L("battery health after %d cycles", cycles), dates: readingDay))
         }
         if held >= 1 {
             let t = toward(Self.dayGoals, done: held / 24, at: held / 24)
@@ -179,8 +184,8 @@ struct RecordView: View {
 /// The value, how far the next goal is, and, on a click, the card to share.
 struct AchievementTile: View {
     let a: BatteryRecord.Achievement
-    @State private var open = false
-    @State private var hover = false
+    @ViewState private var open = false
+    @ViewState private var hover = false
 
     var body: some View {
         Button { open = true } label: {
@@ -213,8 +218,8 @@ struct AchievementTile: View {
 
 struct AchievementShare: View {
     let card: AchievementCard
-    @State private var copied = false
-    @State private var image: NSImage?
+    @ViewState private var copied = false
+    @ViewState private var image: NSImage?
 
     var body: some View {
         VStack(spacing: 12) {

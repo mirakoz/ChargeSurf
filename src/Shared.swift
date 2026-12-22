@@ -4,6 +4,11 @@
 import AppKit
 import SwiftUI
 
+/// `@State` by another name. In the macOS 27.3 SDK `@State` became a macro whose plugin comes
+/// only with Xcode, so with the Command Line Tools alone it no longer builds. This is the
+/// property wrapper behind it, which works with both.
+typealias ViewState = SwiftUI.State
+
 let configPath = "/Library/Application Support/ChargeSurf/config"
 let statusPath = "/Library/Application Support/ChargeSurf/status"
 let configNotification = "io.github.mirakoz.chargesurf.config"
