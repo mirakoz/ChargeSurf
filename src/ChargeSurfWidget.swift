@@ -18,6 +18,7 @@ struct BatteryEntry: TimelineEntry {
     var mode = "sailing"
     var onAdapter = true
     var alive = true
+    var calibrating = false
     var lower = 60, upper = 80
     var snapshot = WidgetSnapshot()
 
@@ -34,18 +35,18 @@ struct BatteryEntry: TimelineEntry {
             mode: s["mode"] ?? "unknown",
             onAdapter: s["adapter"] != "0",
             alive: daemonIsAlive(s, interval: i(c, "interval") ?? 60),
+            calibrating: s["macos_calibration"] == "1" && (i(s, "percent") ?? 0) < 100,
             lower: i(s, "lower") ?? i(c, "lower") ?? 60,
             upper: i(s, "upper") ?? i(c, "upper") ?? 80,
             snapshot: WidgetSnapshot.load() ?? WidgetSnapshot())
     }
 
-    var symbol: String { alive ? Mode.symbol(mode) : "exclamationmark.triangle" }
-    var color: Color { alive ? Mode.color(mode) : .orange }
-    var title: String {
-        if !alive { return L("Not responding") }
-        if !onAdapter { return L("On battery") }
-        return Mode.name(mode)
-    }
+    var state: String { Mode.state(mode, alive: alive, paused: false, onAdapter: onAdapter, calibrating: calibrating) }
+    var symbol: String { Mode.symbol(state, percent: percent) }
+    var color: Color { Mode.color(state) }
+    var title: String { Mode.name(state) }
+    /// How far this charge goes, if the Mac is charging.
+    var target: Int? { state == "charging" ? upper : ["full_charge", "calibrating"].contains(state) ? 100 : nil }
 }
 
 struct Provider: TimelineProvider {
@@ -60,30 +61,36 @@ struct Provider: TimelineProvider {
 
 // MARK: - Pieces
 
-/// The surfing range as a track: the range in the mode color, the current charge as a dot.
-struct RangeTrack: View {
-    let lower: Int, upper: Int, percent: Int?
-    var color: Color = .sea
+/// The whole tile as the battery's scale: empty at the left edge, full at the right one. The charge
+/// range is a column, the charge a line across the tile, and what is still to be charged is green.
+/// It is drawn as content, not as the background, which macOS takes away in tinted widgets.
+struct Scale: View {
+    let e: BatteryEntry
+    @Environment(\.widgetRenderingMode) private var mode
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width, h = g.size.height
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(0.12))
-                Capsule().fill(color.opacity(0.55))
-                    .frame(width: max(w * CGFloat(upper - lower) / 100, h))
-                    .offset(x: w * CGFloat(lower) / 100)
-                if let p = percent {
-                    Circle().fill(Color.primary)
-                        .overlay(Circle().stroke(Color(nsColor: .windowBackgroundColor), lineWidth: 1.5))
-                        .frame(width: h * 1.9, height: h * 1.9)
-                        .offset(x: min(max(w * CGFloat(p) / 100 - h * 0.95, 0), w - h * 1.9))
+            let w = g.size.width, h = g.size.height, x = { (v: Int) in w * CGFloat(min(max(v, 0), 100)) / 100 }
+            let flat = mode != .fullColor             // one color: the parts differ in strength only
+            ZStack(alignment: .topLeading) {
+                Rectangle().fill((flat ? Color.primary : .orbit).opacity(flat ? 0.18 : 0.17)).frame(width: x(e.upper) - x(e.lower)).offset(x: x(e.lower))
+                if let p = e.percent, let t = e.target, t > p {
+                    Rectangle().fill((flat ? Color.primary : e.color).opacity(flat ? 0.16 : 0.24)).frame(width: x(t) - x(p)).offset(x: x(p))
+                }
+                if let p = e.percent {
+                    Rectangle().fill(e.state == "battery" ? Color.primary.opacity(0.7) : e.color).frame(width: 3, height: h - 24)        // ends above the numbers
+                        .offset(x: min(max(x(p) - 1.5, 0), w - 3)).widgetAccentable()
+                }
+                let close = x(e.upper) - x(e.lower) < 30
+                ForEach(close ? [e.upper] : [e.lower, e.upper], id: \.self) { v in
+                    let at = close ? (x(e.lower) + x(e.upper)) / 2 : x(v)
+                    Text(close ? "\(pct(e.lower)) – \(pct(e.upper))" : pct(v)).font(.caption2.weight(.medium)).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                        .position(x: min(max(at, close ? 44 : 24), w - (close ? 44 : 24)), y: h - 14)
                 }
             }
         }
-        .frame(height: 6)
-        .accessibilityElement()
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(L("Charge range"))
-        .accessibilityValue("\(pct(lower)) – \(pct(upper))")
+        .accessibilityValue("\(pct(e.lower)) – \(pct(e.upper))")
     }
 }
 
@@ -110,7 +117,7 @@ struct DeviceRing: View {
     }
 }
 
-/// Mode icon, big percentage and mode name: the top-left block of both sizes.
+/// The state's icon, the charge and the state's name.
 struct Headline: View {
     let e: BatteryEntry
     var body: some View {
@@ -120,62 +127,54 @@ struct Headline: View {
             Spacer(minLength: 4)
             Text(e.percent.map(pct) ?? "–")
                 .font(.system(size: 36, weight: .semibold, design: .rounded)).monospacedDigit()
-                .minimumScaleFactor(0.7).lineLimit(1)
+                .minimumScaleFactor(0.6).lineLimit(1)
             Text(e.title).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
-                .lineLimit(1).minimumScaleFactor(0.75)
+                .lineLimit(2).minimumScaleFactor(0.75)
         }
+        .frame(maxHeight: .infinity, alignment: .leading)
     }
 }
 
-/// The sea at the bottom of the widget, in the mode's color. Hidden when macOS draws the
-/// widget without its background (on the desktop, behind windows).
-struct SeaBackground: View {
-    let color: Color
+/// What the medium size has room for: the week, and devices or battery health.
+struct Aside: View {
+    let e: BatteryEntry
     var body: some View {
-        ZStack {
-            Color(nsColor: .windowBackgroundColor)
-            Wave(phase: 0.15, amplitude: 2.5, wavelength: 90, baseline: 0.87).fill(color.opacity(0.09))
-            Wave(phase: 0.55, amplitude: 2, wavelength: 70, baseline: 0.92).fill(color.opacity(0.12))
+        VStack(alignment: .leading, spacing: 6) {
+            if let w = e.snapshot.weekInRange {
+                Text(L("%@ in range this week", pct(w))).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            }
+            if e.snapshot.devices.isEmpty || e.snapshot.weekInRange == nil, let h = e.snapshot.health { Text(L("Battery health %@", pct(h))) }
+            Spacer(minLength: 0)
+            HStack(spacing: 10) { ForEach(Array(e.snapshot.devices.prefix(3).enumerated()), id: \.offset) { DeviceRing(d: $0.element) } }
         }
+        .font(.caption).foregroundStyle(.secondary)
+        .frame(maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
 // MARK: - Sizes
 
-struct SmallView: View {
+/// The text stands on the side of the charge line that has more room, so the line never crosses it.
+/// In the medium size the second block joins it there, or takes the other side.
+struct ScaleTile: View {
     let e: BatteryEntry
+    var medium = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Headline(e: e)
-            RangeTrack(lower: e.lower, upper: e.upper, percent: e.percent, color: e.color)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-    }
-}
-
-struct MediumView: View {
-    let e: BatteryEntry
-    var body: some View {
-        HStack(alignment: .top, spacing: 16) {
-            SmallView(e: e).frame(width: 118)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(L("Charge range")).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                Text("\(pct(e.lower)) – \(pct(e.upper))").font(.headline).monospacedDigit()
-                if let w = e.snapshot.weekInRange {
-                    Text(L("%@ in range this week", pct(w))).font(.caption).foregroundStyle(.secondary)
-                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                } else if let h = e.snapshot.health {
-                    Text(L("Health %@", pct(h))).font(.caption).foregroundStyle(.secondary)
+        GeometryReader { g in
+            let w = g.size.width, at = w * CGFloat(e.percent ?? 100) / 100, left = at >= w / 2
+            let room = (left ? at : w - at) - 24, both = medium && room >= 236
+            ZStack(alignment: .topLeading) {
+                Scale(e: e)
+                HStack(alignment: .top, spacing: 14) {
+                    Headline(e: e).frame(width: both ? 104 : room, alignment: .leading)
+                    if both { Aside(e: e).frame(width: room - 118, alignment: .leading) }
                 }
-                Spacer(minLength: 0)
-                if !e.snapshot.devices.isEmpty {
-                    HStack(spacing: 10) { ForEach(Array(e.snapshot.devices.prefix(3).enumerated()), id: \.offset) { DeviceRing(d: $0.element) } }
-                } else if e.snapshot.weekInRange != nil, let h = e.snapshot.health {
-                    Label(L("Health %@", pct(h)), systemImage: "heart.fill").font(.caption).foregroundStyle(.secondary)
-                        .padding(.bottom, 14)
+                .frame(height: g.size.height - 44).offset(x: left ? 16 : at + 10, y: 16)
+                if medium, !both {
+                    Aside(e: e).frame(width: w - room - 48, alignment: .leading)
+                        .frame(height: g.size.height - 44).offset(x: left ? at + 10 : 16, y: 16)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 }
@@ -184,10 +183,8 @@ struct EntryView: View {
     @Environment(\.widgetFamily) private var family
     let e: BatteryEntry
     var body: some View {
-        Group {
-            if family == .systemMedium { MediumView(e: e) } else { SmallView(e: e) }
-        }
-        .containerBackground(for: .widget) { SeaBackground(color: e.color) }
+        ScaleTile(e: e, medium: family == .systemMedium)
+            .containerBackground(for: .widget) { Color(nsColor: .windowBackgroundColor) }
     }
 }
 
@@ -197,6 +194,7 @@ struct BatteryWidget: Widget {
             .configurationDisplayName("ChargeSurf")
             .description(L("Battery level, mode and charge range."))
             .supportedFamilies([.systemSmall, .systemMedium])
+            .contentMarginsDisabled()             // the scale goes from edge to edge
     }
 }
 
@@ -260,9 +258,9 @@ struct TopUpControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "ChargeSurfTopUp", provider: TopUpValue()) { on in
             ControlWidgetToggle(L("Charge to 100%"), isOn: on, action: TopUpIntent()) { on in
-                Label(on ? L("Charging") : L("Off"), systemImage: "battery.100percent.bolt")
+                Label(on ? L("Charging") : L("Off"), systemImage: Mode.toFull)
             }
-            .tint(.green)
+            .tint(.blue)
         }
         .displayName(LocalizedStringResource(stringLiteral: L("Charge to 100%")))
         .description(LocalizedStringResource(stringLiteral: L("Charges to 100% once, then goes back to the charge range.")))
@@ -274,9 +272,9 @@ struct ProtectionControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "ChargeSurfProtection", provider: ProtectionValue()) { on in
             ControlWidgetToggle(L("Charge protection"), isOn: on, action: ProtectionIntent()) { on in
-                Label(on ? L("On") : L("Off"), systemImage: on ? "smallcircle.filled.circle" : "pause.circle")
+                Label(on ? L("On") : L("Off"), systemImage: on ? "smallcircle.filled.circle" : "pause.fill")
             }
-            .tint(.sea)
+            .tint(.orbit)
         }
         .displayName(LocalizedStringResource(stringLiteral: L("Charge protection")))
         .description(LocalizedStringResource(stringLiteral: L("Turns ChargeSurf's charge limit on or off.")))

@@ -14,17 +14,18 @@ LOC="$LOC -fan.speed 3500 -fan.minutes 30"      # not this Mac's own fan setting
 for theme in light dark; do
   flag=""; [ "$theme" = dark ] && flag=--dark
   for demo in sailing charging heat battery; do
-    "$APP" --preview "$SHOTS/main-$demo-$theme.png" --page main --demo "$demo" $flag $LOC
-    "$APP" --preview "$SHOTS/menubar-$demo-$theme.png" --page menubar --demo "$demo" $flag $LOC
+    "$APP" --preview "$SHOTS/main-$demo-$theme.png" --page main --demo "$demo" $flag $LOC &
+    "$APP" --preview "$SHOTS/menubar-$demo-$theme.png" --page menubar --demo "$demo" $flag $LOC &
   done
-  "$APP" --preview "$SHOTS/power-$theme.png" --page power --demo sailing $flag $LOC
-  "$APP" --preview "$SHOTS/devices-$theme.png" --page devices --demo sailing $flag $LOC
-  "$APP" --preview "$SHOTS/settings-$theme.png" --page settings --demo sailing $flag $LOC
-  "$APP" --preview "$SHOTS/onboarding-$theme.png" --page onboarding --demo sailing $flag $LOC
-  "$APP" --preview "$SHOTS/stats-$theme.png" --page stats --demo sailing $flag $LOC
-  "$APP" --preview "$SHOTS/temp-fan-$theme.png" --page temperature --demo sailing --fan-state manual $flag $LOC
-  "$APP" --preview "$SHOTS/temp-nofan-$theme.png" --page temperature --demo sailing --no-fan $flag $LOC
-  "$APP" --preview "$SHOTS/edit-$theme.png" --page main --demo sailing --edit $flag $LOC
+  "$APP" --preview "$SHOTS/power-$theme.png" --page power --demo sailing $flag $LOC &
+  "$APP" --preview "$SHOTS/devices-$theme.png" --page devices --demo sailing $flag $LOC &
+  "$APP" --preview "$SHOTS/settings-$theme.png" --page settings --demo sailing $flag $LOC &
+  "$APP" --preview "$SHOTS/onboarding-$theme.png" --page onboarding --demo sailing $flag $LOC &
+  "$APP" --preview "$SHOTS/stats-$theme.png" --page stats --demo sailing $flag $LOC &
+  "$APP" --preview "$SHOTS/temp-fan-$theme.png" --page temperature --demo sailing --fan-state manual $flag $LOC &
+  "$APP" --preview "$SHOTS/temp-nofan-$theme.png" --page temperature --demo sailing --no-fan $flag $LOC &
+  "$APP" --preview "$SHOTS/edit-$theme.png" --page main --demo sailing --edit $flag $LOC &
+  wait
 done
 # The widget: its views compiled into a small preview app (an app bundle, for the English strings).
 WP="$SHOTS/WidgetPreview.app/Contents"

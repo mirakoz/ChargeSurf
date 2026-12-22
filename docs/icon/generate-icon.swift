@@ -4,7 +4,10 @@
 // sunlight. The mark's geometry is the same as SailMark in src/Shared.swift (18x18 box, y up).
 // Drawn with CoreGraphics so it can be rebuilt without design tools. Flat art, no text.
 // Usage: swift docs/icon/generate-icon.swift <outdir>
-//   writes art-1024.png (full-bleed square) and icon-1024.png (macOS rounded shape, 824 px body).
+//   writes art-1024.png (full-bleed square), icon-1024.png (macOS rounded shape, 824 px body) and
+//   small-1024.png, a separate drawing for 32 pixels and less: a larger sail with one seam, an
+//   orbit of one width and no stars (SailMark.smallPath in src/Shared.swift).
+//   mark-1024.png is the mark alone on a transparent ground, for docs/make_social.py.
 // docs/icon/make-icon.sh turns icon-1024.png into resources/ChargeSurf.icns.
 
 import AppKit
@@ -60,6 +63,25 @@ let sailPath: CGPath = {
     return p
 }()
 
+// MARK: The mark for small sizes
+
+let smallSun = CGPoint(x: 6.9, y: 6.9)
+let smallSunPath = CGPath(ellipseIn: CGRect(x: smallSun.x - 2.7, y: smallSun.y - 2.7, width: 5.4, height: 5.4), transform: nil)
+let smallOrbitPath: CGPath = {
+    let arc = CGMutablePath()
+    arc.addArc(center: smallSun, radius: 6, startAngle: 108 * .pi / 180, endAngle: 342 * .pi / 180, clockwise: false)
+    return arc.copy(strokingWithWidth: 1.7, lineCap: .round, lineJoin: .round, miterLimit: 1)
+}()
+let smallSailPath: CGPath = {
+    let p = CGMutablePath(), c = CGPoint(x: 12.7, y: 12.7), r: CGFloat = 5, g: CGFloat = 0.55
+    let corner = { (deg: CGFloat) in CGPoint(x: c.x + r * cos(deg * .pi / 180), y: c.y + r * sin(deg * .pi / 180)) }
+    for side: CGFloat in [1, -1] {
+        let a = (50 + side * 90) * .pi / 180, d = CGPoint(x: cos(a) * g, y: sin(a) * g)
+        p.addLines(between: [corner(50), corner(50 + side * 90), corner(230)].map { CGPoint(x: $0.x + d.x, y: $0.y + d.y) }); p.closeSubpath()
+    }
+    return p
+}()
+
 // MARK: Drawing
 
 func makeContext() -> CGContext {
@@ -81,23 +103,23 @@ func fill(_ ctx: CGContext, _ path: CGPath, _ k: CGFloat, _ off: CGPoint, paint:
 }
 
 /// Full-bleed square art.
-func art() -> CGImage {
+func art(small: Bool = false, sky: Bool = true) -> CGImage {
     let ctx = makeContext()
     let all: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
-    ctx.drawLinearGradient(gradient(skyTop, skyBottom), start: CGPoint(x: 300, y: size), end: CGPoint(x: 700, y: 0), options: all)
+    if sky { ctx.drawLinearGradient(gradient(skyTop, skyBottom), start: CGPoint(x: 300, y: size), end: CGPoint(x: 700, y: 0), options: all) }
     // A few faint stars.
-    for (x, y, r) in [(150, 860, 5), (820, 900, 4), (900, 640, 3), (120, 420, 3), (260, 150, 4),
+    if sky && !small { for (x, y, r) in [(150, 860, 5), (820, 900, 4), (900, 640, 3), (120, 420, 3), (260, 150, 4),
                       (700, 120, 3), (560, 940, 3), (930, 300, 4), (380, 980, 2.5)] as [(CGFloat, CGFloat, CGFloat)] {
         ctx.setFillColor(rgb(white, 0.55)); ctx.fillEllipse(in: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))
-    }
+    } }
     // The mark, centred on its bounding box (about x -0.1...17.6, y -0.5...16.2).
-    let k: CGFloat = 40, off = CGPoint(x: 512 - 8.75 * k, y: 512 - 7.85 * k)
-    let sun = CGPoint(x: off.x + sunCenter.x * k, y: off.y + sunCenter.y * k)
+    let k: CGFloat = small ? 44 : 40, off = small ? CGPoint(x: 512 - 8.85 * k, y: 512 - 8.85 * k) : CGPoint(x: 512 - 8.75 * k, y: 512 - 7.85 * k)
+    let centre = small ? smallSun : sunCenter, sun = CGPoint(x: off.x + centre.x * k, y: off.y + centre.y * k)
     ctx.drawRadialGradient(CGGradient(colorsSpace: cs, colors: [rgb(glow, 0.55), rgb(glow, 0)] as CFArray, locations: [0, 1])!,
                            startCenter: sun, startRadius: 0, endCenter: sun, endRadius: 330, options: [])
-    fill(ctx, orbitPath, k, off) { $0.drawLinearGradient(gradient(orbitStart, orbitEnd), start: .zero, end: CGPoint(x: size, y: size), options: all) }
-    fill(ctx, sunPath, k, off) { $0.drawLinearGradient(gradient(sunTop, sunBottom), start: CGPoint(x: 0, y: 700), end: CGPoint(x: 0, y: 200), options: all) }
-    fill(ctx, sailPath, k, off) { $0.setFillColor(rgb(white)); $0.fill(CGRect(x: 0, y: 0, width: size, height: size)) }
+    fill(ctx, small ? smallOrbitPath : orbitPath, k, off) { $0.drawLinearGradient(gradient(orbitStart, orbitEnd), start: .zero, end: CGPoint(x: size, y: size), options: all) }
+    fill(ctx, small ? smallSunPath : sunPath, k, off) { $0.drawLinearGradient(gradient(sunTop, sunBottom), start: CGPoint(x: 0, y: 700), end: CGPoint(x: 0, y: 200), options: all) }
+    fill(ctx, small ? smallSailPath : sailPath, k, off) { $0.setFillColor(rgb(white)); $0.fill(CGRect(x: 0, y: 0, width: size, height: size)) }
     return ctx.makeImage()!
 }
 
@@ -128,3 +150,5 @@ try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectorie
 let a = art()
 save(a, "art-1024.png")
 save(appIcon(a), "icon-1024.png")
+save(appIcon(art(small: true)), "small-1024.png")
+save(art(sky: false), "mark-1024.png")

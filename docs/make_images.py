@@ -5,6 +5,7 @@ usage: python3 docs/make_images.py <shots dir> <out dir>
 Needs Pillow. Fonts: San Francisco from /System/Library/Fonts (macOS).
 """
 import math
+import random
 import sys
 from pathlib import Path
 
@@ -62,22 +63,55 @@ def vgradient(size, top, bottom):
     return g.resize((w, h))
 
 
-def waves(canvas, y0, color, count=4, amp=14, gap=26, alpha=40, width=3):
-    layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+NIGHT = ((0x1B, 0x2A, 0x55), (0x05, 0x07, 0x0F))      # the sky in the app icon, top and bottom
+
+
+def night_sky(size, stars=90, seed=7, clear=(0, 0, 0, 0)):
+    """The icon's sky: a dark gradient with a few faint stars, none of them inside `clear`."""
+    c = vgradient(size, *NIGHT)
+    layer = Image.new("RGBA", size, (0, 0, 0, 0))
+    d, r = ImageDraw.Draw(layer), random.Random(seed)
+    for _ in range(stars):
+        x, y, q = r.uniform(0, size[0]), r.uniform(0, size[1]), r.choice((1, 1, 1.5, 2))
+        if clear[0] < x < clear[2] and clear[1] < y < clear[3]:
+            continue
+        d.ellipse([x - q, y - q, x + q, y + q], fill=(255, 255, 255, r.randint(60, 150)))
+    c.alpha_composite(layer)
+    return c
+
+
+def orbit(canvas, center, radius, width=(3, 20), sun=0):
+    """The icon's orbit, large: it thickens as it goes round, about a glowing sun."""
+    S, (x, y) = 2, center
+    layer = Image.new("RGBA", (canvas.width * S, canvas.height * S), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    W = canvas.width
-    for k in range(count):
-        pts = [(x, y0 + k * gap + amp * math.sin(x / 140 + k * 0.9)) for x in range(0, W + 8, 8)]
-        d.line(pts, fill=color + (alpha - k * 6,), width=width)
+    for k in range(1400):
+        t = k / 1399
+        a, w = math.radians(-82 - 274 * t), (width[0] + (width[1] - width[0]) * t) / 2 * S
+        px, py = (x + radius * math.cos(a)) * S, (y + radius * math.sin(a)) * S
+        d.ellipse([px - w, py - w, px + w, py + w], fill=(127 + int(60 * t), 211 + int(20 * t), 255, 255))
+    layer = layer.resize(canvas.size, Image.LANCZOS)
+    layer.putalpha(layer.getchannel("A").point(lambda v: int(v * 0.30)))
+    glow = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    ImageDraw.Draw(glow).ellipse([x - 1.5 * sun, y - 1.5 * sun, x + 1.5 * sun, y + 1.5 * sun], fill=(255, 160, 70, 120))
+    canvas.alpha_composite(glow.filter(ImageFilter.GaussianBlur(sun * 0.5)))
     canvas.alpha_composite(layer)
+    disc = Image.new("L", (int(2 * sun) * S,) * 2, 0)
+    ImageDraw.Draw(disc).ellipse([0, 0, disc.width - 1, disc.height - 1], fill=255)
+    disc = disc.resize((int(2 * sun),) * 2, Image.LANCZOS)
+    face = vgradient(disc.size, (0xFF, 0xD2, 0x5A), (0xFF, 0x8A, 0x2A))
+    face.putalpha(disc)
+    ground = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    ground.paste(face, (int(x - sun), int(y - sun)))
+    canvas.alpha_composite(ground)
 
 
 # ---------------------------------------------------------------- hero
 
 def hero():
     W, H = 1760, 900
-    c = vgradient((W, H), (9, 30, 66), (17, 104, 128))
-    waves(c, 760, (255, 255, 255), count=5, alpha=46)
+    c = night_sky((W, H), clear=(90, 230, 1170, 680))
+    orbit(c, (W - 270, H + 20), 455, width=(6, 30), sun=170)      # rises under the panel
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     o = ImageDraw.Draw(ov)   # translucent shapes, composited before the text
     d = ImageDraw.Draw(c)
@@ -97,8 +131,8 @@ def hero():
     # title block
     x = 110
     d.text((x, 250), "ChargeSurf", font=font(104, "Bold"), fill=(255, 255, 255))
-    d.text((x, 385), "Battery charge limits and heat protection", font=font(40, "Medium"), fill=(220, 236, 245))
-    d.text((x, 437), "for Apple Silicon MacBooks on macOS 27", font=font(40, "Medium"), fill=(220, 236, 245))
+    d.text((x, 385), "Battery charge limits and heat protection", font=font(40, "Medium"), fill=(214, 226, 245))
+    d.text((x, 437), "for Apple Silicon MacBooks on macOS 27", font=font(40, "Medium"), fill=(214, 226, 245))
     chip_pos = []
     chips = ["60–80% charge range", "Holds on adapter power", "Heat cutoff", "Menu bar app"]
     cx, cy = x, 530
@@ -117,7 +151,7 @@ def hero():
     d.text((W - 34, 24), "Thu 18:30", font=font(25, "Medium"), fill=(25, 25, 25), anchor="rm")
     for tx, ty, t in chip_pos:
         d.text((tx, ty), t, font=f, fill=(255, 255, 255), anchor="lm")
-    d.text((x, cy + 100), "Open source · GPL-2.0 · experimental", font=font(26), fill=(170, 205, 220))
+    d.text((x, cy + 100), "Open source · GPL-2.0 · experimental", font=font(26), fill=(160, 176, 205))
     c.convert("RGB").save(OUT / "hero.png", optimize=True)
 
 
@@ -125,7 +159,7 @@ def hero():
 
 def states(theme):
     names = [("sailing", "Holding on adapter power"), ("battery", "On battery, time left"),
-             ("charging", "Charging to the upper limit"), ("heat", "Heat protection")]
+             ("charging", "Charging to the upper limit"), ("heat", "Cooling break")]
     dark = theme == "dark"
     bg = (13, 17, 23, 255) if dark else (255, 255, 255, 255)
     fg = (230, 237, 243) if dark else (31, 35, 40)
@@ -175,7 +209,7 @@ def power(theme, name="power", title="Power and charger", notes=None):
     bg = (13, 17, 23, 255) if dark else (255, 255, 255, 255)
     fg = (230, 237, 243) if dark else (31, 35, 40)
     sub = (139, 148, 158) if dark else (101, 109, 118)
-    accent = (10, 132, 255)
+    accent = (23, 133, 173)
     p = shot(f"{name}-{theme}")
     gap, top, tw = 64, 120, 600
     W = gap * 3 + p.width + tw
@@ -215,12 +249,12 @@ def devices(theme):
 
 
 def stats_widget(theme):
-    """The Stats page with its badges, next to the widget in both sizes."""
+    """The History page, next to the widget in both sizes."""
     dark = theme == "dark"
     bg = (13, 17, 23, 255) if dark else (255, 255, 255, 255)
     fg = (230, 237, 243) if dark else (31, 35, 40)
     sub = (139, 148, 158) if dark else (101, 109, 118)
-    st, sm, md = shot(f"stats-{theme}"), shot(f"widget-small-{theme}"), shot(f"widget-medium-{theme}")
+    st, sm, md = trimmed(shot(f"stats-{theme}")), shot(f"widget-small-{theme}"), shot(f"widget-medium-{theme}")
     gap, top = 64, 120
     right = max(md.width, sm.width)
     W = gap * 3 + st.width + right
@@ -228,13 +262,12 @@ def stats_widget(theme):
     c = Image.new("RGBA", (W, H), bg)
     d = ImageDraw.Draw(c)
     a = 60 if not dark else 140
-    d.text((gap + st.width // 2, 40), "History: time in range, percent charged", font=font(34, "Semibold"), fill=fg, anchor="mt")
+    d.text((gap + st.width // 2, 40), "History: the last 24 hours", font=font(34, "Semibold"), fill=fg, anchor="mt")
     paste_with_shadow(c, st, (gap, top), radius=18, blur=16, offset=(0, 6), alpha=a)
     x = gap * 2 + st.width
     d.text((x + right // 2, 40), "Desktop widget", font=font(34, "Semibold"), fill=fg, anchor="mt")
     # the desktop behind the widgets
-    desk = vgradient((right + 2 * 40, sm.height + md.height + 3 * 40), (40, 110, 140) if not dark else (16, 44, 60),
-                     (14, 48, 78) if not dark else (6, 16, 28))
+    desk = night_sky((right + 2 * 40, sm.height + md.height + 3 * 40), stars=40)
     dx, dy = x - 40, top
     c.alpha_composite(rounded(desk, 26), (dx, dy))
     paste_with_shadow(c, md, (x, dy + 40), radius=44, blur=14, offset=(0, 6), alpha=90)
@@ -271,13 +304,13 @@ def temperature(theme):
     c.convert("RGB").save(OUT / f"temperature-{theme}.png", optimize=True)
 
 
-# ---------------------------------------------------------------- surfing animation
+# ---------------------------------------------------------------- one day, animated
 
 MODES = {
-    "sail": ("Holding", (10, 132, 255)),
+    "sail": ("Holding", (23, 133, 173)),
     "batt": ("On battery", (142, 142, 147)),
     "charge": ("Charging", (48, 179, 87)),
-    "heat": ("Heat protection", (255, 140, 0)),
+    "heat": ("Cooling break", (255, 140, 0)),
 }
 # (duration in hours, end percent, mode, plugged in, caption)
 STORY = [
@@ -321,7 +354,7 @@ def surfing_gif():
         c = Image.new("RGB", (W * S, H * S), (255, 255, 255))
         d = ImageDraw.Draw(c, "RGBA")
         # band and limits
-        d.rectangle([X(0), Y(80), X(total), Y(60)], fill=(10, 132, 255, 22))
+        d.rectangle([X(0), Y(80), X(total), Y(60)], fill=(23, 133, 173, 26))
         for lvl, txt in ((80, "upper 80%"), (60, "lower 60%")):
             for xx in range(int(X(0)), int(X(total)), 16 * S):
                 d.line([xx, Y(lvl), xx + 8 * S, Y(lvl)], fill=(120, 130, 140), width=S)
@@ -348,7 +381,7 @@ def surfing_gif():
         d.text((hx + pw + 40 * S, 40 * S), "Plugged in" if plug else "On battery", font=font(16 * S, "Medium"),
                fill=(90, 96, 104), anchor="lm")
         d.text((hx, 66 * S), cap, font=font(16 * S), fill=(60, 66, 74), anchor="lt")
-        d.text(((W - R) * S, 30 * S), "ChargeSurf · 60–80% surfing", font=font(15 * S, "Medium"),
+        d.text(((W - R) * S, 30 * S), "ChargeSurf · 60–80%", font=font(15 * S, "Medium"),
                fill=(150, 156, 162), anchor="rt")
         # legend
         lx = L * S

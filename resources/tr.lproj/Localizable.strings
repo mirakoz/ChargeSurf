@@ -1,14 +1,10 @@
 /* ChargeSurf - Türkçe */
 
-"Battery charging" = "Şarj oluyor";
 "Running on adapter" = "Adaptörden çalışıyor";
-"Running on battery" = "Pilden çalışıyor";
 
 "Holding" = "Tutuluyor";
-"Charging" = "Şarj";
+"Charging" = "Şarj oluyor";
 "Heat protection" = "Isı koruması";
-"Full charge" = "Tam şarj";
-"Disabled" = "Devre dışı";
 "Unknown" = "Bilinmiyor";
 
 "Charging up to %@" = "%@ seviyesine kadar dolduruyor";
@@ -127,13 +123,10 @@
 "Note" = "Bilgi";
 "Quit ChargeSurf" = "ChargeSurf'ten çık";
 "Battery at %@" = "Pil %@";
-"Change" = "Değiştir";
 "ON BATTERY" = "PİLDE";
 "HOLDING" = "TUTULUYOR";
 "CHARGING" = "ŞARJ";
 "COOLING" = "SOĞUYOR";
-"TOP-UP" = "TAM ŞARJ";
-"OFF" = "KAPALI";
 "Icon" = "Simge";
 "Temperature unit" = "Sıcaklık birimi";
 "Automatic" = "Otomatik";
@@ -156,8 +149,6 @@
 "Share" = "Paylaş";
 "Copied" = "Kopyalandı";
 "Copy image" = "Görseli kopyala";
-"This week" = "Bu hafta";
-"Last 30 days" = "Son 30 gün";
 "Charging to 100%% for %@" = "%@ için %%100'e şarj oluyor";
 "%@ · starts charging around %@" = "%@ · şarj %@ civarında başlar";
 "Full by" = "Şu saatte dolu";
@@ -174,26 +165,7 @@
 "Turns ChargeSurf's charge limit on or off." = "ChargeSurf'ün şarj sınırını açar veya kapatır.";
 
 /* Badges */
-"Badges" = "Rozetler";
 "%d of %d" = "%d / %d";
-"Since %@: %@ in the range instead of near 100%%." = "%@ tarihinden beri: %%100 civarı yerine %@ aralıkta.";
-"First wave" = "İlk dalga";
-"1 hour in the range" = "Aralıkta 1 saat";
-"Steady week" = "İstikrarlı hafta";
-"%@+ in the range for a week" = "Bir hafta boyunca %@+ aralıkta";
-"Best week so far: %@" = "En iyi hafta: %@";
-"Seven in a row" = "7 günlük seri";
-"7 days in a row at %@+" = "Üst üste 7 gün %@+";
-"%d / 7 days in a row" = "Üst üste %d / 7 gün";
-"100 hours" = "100 saat";
-"100 hours in the range" = "Aralıkta 100 saat";
-"500 hours" = "500 saat";
-"500 hours in the range" = "Aralıkta 500 saat";
-"%@ / %@ h" = "%@ / %@ sa";
-"Cool head" = "Serin kafa";
-"Heat protection stepped in" = "Isı koruması devreye girdi";
-"Not needed yet" = "Henüz gerekmedi";
-"Earned. %@" = "Kazanıldı. %@";
 
 /* 0.3: main window, sleep, automatic Low Power Mode, links */
 "At %@ or below" = "%@ ve altında";
@@ -202,7 +174,6 @@
 "Heat protection is off" = "Isı koruması kapalı";
 "In the Shortcuts app, add Open URLs with one of these links. Click a row to copy its link." = "Kestirmeler uygulamasında URL'leri Aç eylemini bu linklerden biriyle ekle. Linki kopyalamak için satıra tıkla.";
 "Low Power Mode is on" = "Düşük Güç Modu açık";
-"Lower and upper limit" = "Alt ve üst sınır";
 "Never" = "Hiçbir zaman";
 "Set the range to 60-80%" = "Aralığı %60-80 yap";
 "Show the battery's own level" = "Pilin kendi seviyesini göster";
@@ -215,7 +186,7 @@
 "Plugged in, using the battery for a moment" = "Prizde, kısa süre pilden çalışıyor";
 "macOS does this briefly after a limit change." = "macOS sınır değişince bunu kısa bir süre yapar.";
 "When plugged in, charges to 100%" = "Prize takınca %100'e kadar şarj eder";
-"When plugged in, charges only if below %@" = "Prize takınca yalnızca %@ altındaysa şarj eder";
+"When plugged in, charges only if below %@" = "Prizde yalnızca %@ altında şarj eder";
 "When plugged in, charges up to %@" = "Prize takınca %@ seviyesine kadar şarj eder";
 "1 accessory" = "1 aksesuar";
 "%d accessories" = "%d aksesuar";
@@ -225,18 +196,15 @@
 "Holding at %@" = "%@ seviyesinde tutuluyor";
 
 /* Single-page panel */
-"Your battery isn't protected right now" = "Pilin şu an korunmuyor";
 "ChargeSurf is paused" = "ChargeSurf duraklatıldı";
 "Charging to %@" = "%@ seviyesine şarj oluyor";
 "Charging to 100%" = "%100'e şarj oluyor";
-"Paused: battery is warm" = "Duraklatıldı: pil ısındı";
 "About %@ left" = "Yaklaşık %@ kaldı";
 "ChargeSurf isn't running in the background" = "ChargeSurf arka planda çalışmıyor";
 "Your Mac charges to 100% as usual" = "Mac her zamanki gibi %100'e şarj oluyor";
 "Then back to %@–%@" = "Sonra %@–%@ aralığına döner";
 "%@ now, charging resumes at %@" = "Şu an %@, şarj %@ olunca devam eder";
 "Charging resumes at %@" = "Şarj %@ olunca devam eder";
-"Keeps %@–%@" = "%@–%@ arasında tutar";
 "Change…" = "Değiştir…";
 "Now (about %@)" = "Şimdi (yaklaşık %@)";
 "Now" = "Şimdi";
@@ -274,7 +242,6 @@
 "Continue Anyway" = "Yine de devam et";
 "Diagnostics" = "Tanılama";
 "Don't charge while the Mac is asleep" = "Mac uykudayken şarj etme";
-"Everything is set up." = "Her şey hazır.";
 "Finish Setup…" = "Kurulumu tamamla…";
 "Fix…" = "Onar…";
 "General" = "Genel";
@@ -372,17 +339,12 @@
 "Critical" = "Kritik";
 "ChargeSurf can't read this Mac's temperature sensors." = "ChargeSurf bu Mac'in sıcaklık sensörlerini okuyamıyor.";
 "24 hours" = "24 saat";
-"at the chip's hottest spot now" = "şu an çipin en sıcak noktası";
 "macOS keeps the fan off while the Mac is cool enough." = "Mac yeterince serinken macOS fanı kapalı tutar.";
 "Temperature, last 24 hours" = "Sıcaklık, son 24 saat";
 "Fan speed (rpm)" = "Fan hızı (devir/dk)";
 "Fan speed, last 24 hours" = "Fan hızı, son 24 saat";
 "The chart appears after about ten minutes." = "Grafik yaklaşık on dakika sonra görünür.";
-"Highest of each day" = "Her günün en yükseği";
-"Highest temperature of each day" = "Her günün en yüksek sıcaklığı";
 "Hours the fan ran" = "Fanın çalıştığı saatler";
-"Chip, highest" = "Çip, en yüksek";
-"Battery, highest" = "Pil, en yüksek";
 "Battery at %@ or more" = "Pil %@ ve üstünde";
 "High heat level" = "Yüksek ısı düzeyi";
 "At a high heat level, macOS slows the Mac down to cool it." = "Isı düzeyi yüksekken macOS, soğutmak için Mac'i yavaşlatır.";
@@ -450,3 +412,47 @@
 "It charges to 100% this time and ignores the charge limit. ChargeSurf can't prevent this." = "Bu sefer %100'e kadar şarj eder ve şarj sınırını yok sayar. ChargeSurf bunu engelleyemez.";
 "Notify me when macOS calibrates the battery" = "macOS pili kalibre etmeye başlayınca bana bildir";
 "macOS then charges to 100% and ignores the charge limit." = "macOS bu sırada %100'e kadar şarj eder ve şarj sınırını yok sayar.";
+
+/* 0.6: the line, one name per state */
+"TO 100%" = "%100'E";
+"PAUSED" = "DURAKLADI";
+"Charges again below" = "Yeniden şarj sınırı:";
+"%@ since %@" = "%1$@ · başlangıç %2$@";
+"Not recorded" = "Kayıt yok";
+"Battery level, last 24 hours" = "Pil seviyesi, son 24 saat";
+"Battery level, last 7 days" = "Pil seviyesi, son 7 gün";
+"ChargeSurf records while it runs. The dashed parts come from macOS's own battery record." = "ChargeSurf çalışırken kaydeder. Kesikli kısımlar macOS'in kendi pil kaydından gelir.";
+"First cooling break" = "İlk soğuma molası";
+"%@ between %@ and %@" = "%1$@ · %2$@ ile %3$@ arasında";
+"%@ of plugged-in time" = "Prizdeki sürenin %@ kadarı";
+"This week, plugged in for %@" = "Bu hafta prizde: %@";
+"Last 30 days, plugged in for %@" = "Son 30 gün prizde: %@";
+"Battery health %@" = "Pil sağlığı %@";
+"%@ near 100%%" = "%@ %%100'e yakın";
+"What the menu bar will show" = "Menü çubuğunda göreceklerin";
+"Runs on the adapter. Charges again below %@." = "Mac adaptörden çalışır. Pil %@ altına inince yeniden şarj eder.";
+"Charges up to %@." = "%@ olana kadar şarj eder.";
+"The battery is at %@ or more. Charging resumes at %@." = "Pil %1$@ veya üstünde. Şarj %2$@ olunca devam eder.";
+"Battery, now" = "Pil, şu an";
+"Charging pauses at %@" = "Şarj %@ olunca duraklar";
+"pauses at %@" = "duraklama %@";
+"resumes at %@" = "devam %@";
+"Battery, highest of each day" = "Pil, her günün en yükseği";
+"Chip, highest of each day" = "Çip, her günün en yükseği";
+"Chip, hottest spot" = "Çip, en sıcak nokta";
+"Highest" = "En yüksek";
+"Battery temperature, last 24 hours" = "Pil sıcaklığı, son 24 saat";
+"Chip temperature, last 24 hours" = "Çip sıcaklığı, son 24 saat";
+
+/* 0.6: achievements */
+"Achievements" = "Başarılar";
+"Held in the range" = "Aralıkta tutulan süre";
+"Days in a row in the range" = "Aralıkta üst üste gün";
+"Longest on one cycle" = "Tek döngüde en uzun";
+"after %d cycles" = "%d döngüden sonra";
+"battery health after %d cycles" = "pil sağlığı, %d döngüden sonra";
+"in my charge range instead of near 100%" = "pilim %100'e yakın beklemek yerine kendi aralığında kaldı";
+"in a row in my charge range" = "üst üste, kendi şarj aralığında";
+"on a single charge cycle" = "tek şarj döngüsüyle";
+"now %@" = "şu an %@";
+"Next: %@" = "Sırada: %@";

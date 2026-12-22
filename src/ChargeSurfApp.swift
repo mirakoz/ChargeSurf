@@ -345,59 +345,7 @@ struct DayStats: Codable, Equatable {
     var adapter: Double { inRange + high + other }
 }
 
-/// A milestone on the Stats page. Every badge is counted from the recorded days; none is an estimate.
-struct Badge: Identifiable {
-    let id: String, symbol: String, title: String, detail: String
-    let earned: Bool, progress: Double    // 0...1, for the ones not earned yet
-
-    /// Days (oldest first) with at least half an hour on adapter power, and whether 80% of it was in the range.
-    static func goodDays(_ all: [String: DayStats]) -> [Bool] {
-        all.keys.sorted().compactMap { k in
-            let d = all[k]!
-            return d.adapter >= 1800 ? d.inRange / d.adapter >= 0.8 : nil
-        }
-    }
-
-    static func all(_ stats: [String: DayStats]) -> [Badge] {
-        let days = stats.keys.sorted().map { stats[$0]! }
-        let inRangeH = days.reduce(0) { $0 + $1.inRange } / 3600
-        var best = 0, run = 0
-        for good in goodDays(stats) { run = good ? run + 1 : 0; best = max(best, run) }
-        var bestWeek = 0.0           // best share in range over 7 calendar days with 3+ hours plugged in
-        let keys = stats.keys.sorted()
-        if let first = keys.first.flatMap({ k -> Date? in let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; return f.date(from: k) }) {
-            var day = first
-            while day <= Date() {
-                let w = StatsSummary(stats, days: 7, now: day)
-                if w.adapter >= 3 * 3600 { bestWeek = max(bestWeek, w.inRange / w.adapter) }
-                day = Calendar.current.date(byAdding: .day, value: 1, to: day) ?? Date.distantFuture
-            }
-        }
-        let heat = days.contains { ($0.heat ?? 0) > 0 }
-        func hours(_ goal: Double) -> (Bool, Double, String) {
-            (inRangeH >= goal, min(inRangeH / goal, 1), L("%@ / %@ h", Int(inRangeH).formatted(), Int(goal).formatted()))
-        }
-        let h1 = hours(1), h100 = hours(100), h500 = hours(500)
-        return [
-            Badge(id: "first", symbol: "water.waves", title: L("First wave"),
-                  detail: h1.0 ? L("1 hour in the range") : h1.2, earned: h1.0, progress: h1.1),
-            Badge(id: "week", symbol: "calendar", title: L("Steady week"),
-                  detail: bestWeek >= 0.9 ? L("%@+ in the range for a week", pct(90)) : L("Best week so far: %@", pct(Int(bestWeek * 100))),
-                  earned: bestWeek >= 0.9, progress: min(bestWeek / 0.9, 1)),
-            Badge(id: "streak", symbol: "repeat", title: L("Seven in a row"),
-                  detail: best >= 7 ? L("7 days in a row at %@+", pct(80)) : L("%d / 7 days in a row", best),
-                  earned: best >= 7, progress: min(Double(best) / 7, 1)),
-            Badge(id: "h100", symbol: SailMark.name, title: L("100 hours"),
-                  detail: h100.0 ? L("100 hours in the range") : h100.2, earned: h100.0, progress: h100.1),
-            Badge(id: "h500", symbol: "flag.checkered", title: L("500 hours"),
-                  detail: h500.0 ? L("500 hours in the range") : h500.2, earned: h500.0, progress: h500.1),
-            Badge(id: "heat", symbol: "thermometer.snowflake", title: L("Cool head"),
-                  detail: heat ? L("Heat protection stepped in") : L("Not needed yet"), earned: heat, progress: 0),
-        ]
-    }
-}
-
-/// One JSON file with a year of days, keyed "yyyy-MM-dd" in local time.
+/// One JSON file with ten years of days (about 60 KB each), keyed "yyyy-MM-dd" in local time.
 enum StatsLog {
     static let url = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/ChargeSurf/daily-stats.json")
@@ -410,7 +358,7 @@ enum StatsLog {
         return (try? JSONDecoder().decode([String: DayStats].self, from: data)) ?? [:]
     }
     static func save(_ days: [String: DayStats]) {
-        let cutoff = key(Date().addingTimeInterval(-400 * 86400))
+        let cutoff = key(Date().addingTimeInterval(-3660 * 86400))         // ten years: the achievements count them all
         let kept = days.filter { $0.key >= cutoff }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         if let data = try? JSONEncoder().encode(kept) { try? data.write(to: url, options: .atomic) }
@@ -849,6 +797,8 @@ final class Model: ObservableObject {
     }()
     @Published var thermalNow: ThermalReading?
     @Published var thermal: [ThermalSample] = []          // a week of minutes (ThermalHistory.swift)
+    @Published var line: [LevelPoint] = []                // eight days of the battery level (ChargeLine.swift)
+    @Published var macLevels: [MacBatteryRecord.Reading] = []      // macOS's own record, for the gaps in it
     @Published var fanCount: Int?           // nil until the Mac has said; fans are only shown when it is above 0
     private var thermalDays: [String: ThermalDay] = [:]
     private var macWarmest: [String: (celsius: Double, time: Double)] = [:]
@@ -896,6 +846,8 @@ final class Model: ObservableObject {
         for key in charges.keys { learnCharges(key) }
         stats = StatsLog.load()
         loadThermal()
+        line = ChargeLineLog.load()
+        if !live { macLevels = MacBatteryRecord.levels(days: 8) }        // live: with the charged percent, hourly
         refresh()
         guard live else { return }
         // A fan request left by an earlier run of the app: it must not count for this one.
@@ -913,7 +865,7 @@ final class Model: ObservableObject {
         if live { lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
         readBattery()
         readDevices()
-        if live { recordStats(); readThermal(); readFanState(); updateFullBy(); updateWidget(); checkLowBattery(); checkCalibration() }
+        if live { recordStats(); recordLine(); readThermal(); readFanState(); updateFullBy(); updateWidget(); checkLowBattery(); checkCalibration() }
         if live, Date().timeIntervalSince1970 - lastBlockersRead > 15 {
             lastBlockersRead = Date().timeIntervalSince1970
             let b = readSleepBlockers()
@@ -979,6 +931,54 @@ final class Model: ObservableObject {
         if let h = health?.maxCapacity { d.health = h }
         stats[key] = d
         if now - lastStatsSave > 60 { lastStatsSave = now; StatsLog.save(stats) }
+    }
+
+    /// The level and the state, whenever one of them changes.
+    private func recordLine() {
+        guard percent > 0 else { return }          // not read yet
+        let p = LevelPoint(ts: Date().timeIntervalSince1970, percent: percent, state: state == "?" ? ChargeLine.unknown : state)
+        guard ChargeLine.due(line.last, p) else { return }
+        line.append(p)
+        if let first = line.first, first.ts < p.ts - ChargeLine.keep - 86400 {
+            line.removeAll { $0.ts < p.ts - ChargeLine.keep }
+            ChargeLineLog.rewrite(line)
+        } else {
+            ChargeLineLog.append(p)
+        }
+    }
+
+    /// The battery's line over the last `days` days, up to now.
+    func lineParts(days: Int) -> [ChargeLine.Part] {
+        let now = Date().timeIntervalSince1970
+        return ChargeLine.parts(line, mac: macLevels, from: now - Double(days) * 86400, to: now)
+    }
+
+    /// Sample week for --demo, ending in the state shown. The last day has something of everything.
+    private func demoLine() {
+        macLevels = []
+        var parts: [(hours: Double, to: Double, state: String)] = []
+        for day in 0..<7 {
+            let v = Double((day * 5) % 7)
+            parts += [(9.5, 78 - v / 3, "sailing"), (2.5 + v / 4, 52 + v, "battery"), (1.1, 80, "charging"), (10.9 - v / 4, 79, "sailing")]
+        }
+        parts += [(7.2, 78, "sailing"), (3.4, 57, "battery"), (0.45, 68, "charging"), (0.35, 68, "heat_protection"), (0.5, 80, "charging")]
+        switch state {
+        case "charging": parts += [(5.6, 79, "sailing"), (3.9, 48, "battery"), (0.3, Double(percent), "charging")]
+        case "battery": parts += [(8.2, 79, "sailing"), (1.6, Double(percent), "battery")]
+        case "heat_protection": parts += [(6.5, 79, "sailing"), (2.8, 57, "battery"), (0.4, Double(percent), "charging"), (0.2, Double(percent), state)]
+        default: parts += [(4.6, 79, "sailing"), (0.9, Double(percent), "battery"), (4.5, Double(percent), state)]
+        }
+        let now = Date().timeIntervalSince1970
+        var t = now - parts.reduce(0) { $0 + $1.hours } * 3600, level = 79.0
+        line = []
+        for p in parts {
+            let n = Int(p.hours * 6) + 1
+            for i in 0..<n {
+                line.append(LevelPoint(ts: t + p.hours * 3600 * Double(i) / Double(n), percent: Int((level + (p.to - level) * Double(i) / Double(n)).rounded()), state: p.state))
+            }
+            t += p.hours * 3600; level = p.to
+        }
+        line.append(LevelPoint(ts: now, percent: percent, state: state))
     }
 
     // MARK: Temperature and fan
@@ -1076,7 +1076,7 @@ final class Model: ObservableObject {
             let goal = heavy ? (fan ? 88.0 : 96) : 43 + 5 * sin(h * 2.3) + 3 * sin(h * 7.1)
             chip += (goal - (speed > 0 ? 9 : 0) - chip) * 0.2
             if fan { if chip > 72 { cooling = 14 } else if cooling > 0 { cooling -= 1 }; speed = cooling > 0 ? 2000 + max(0, chip - 62) * 90 : 0 }
-            list.append(ThermalSample(ts: ts, secs: 60, chip: chip, chipMax: chip + 4, battery: 28.5 + (chip - 40) * 0.13 + sin(h * 0.5),
+            list.append(ThermalSample(ts: ts, secs: 60, chip: chip, chipMax: chip + 4, battery: 28.5 + (chip - 40) * (fan ? 0.165 : 0.13) + sin(h * 0.5),
                                       ssd: 31 + (chip - 40) * 0.2, fan: fan ? speed : nil, fanMax: fan ? speed : nil,
                                       fanOn: speed > 0 ? 60 : 0, hot: !fan && chip > 93 ? 60 : 0))
         }
@@ -1104,6 +1104,7 @@ final class Model: ObservableObject {
             // Right after a gap the record may still be a few minutes behind: look again soon.
             nextChargedFill = now + (nextChargedFill == 0 ? 300 : 3600)
             let days = MacBatteryRecord.load(days: 60)
+            macLevels = MacBatteryRecord.levels(days: 8)
             hasMacRecord = !days.isEmpty
             for (day, n) in days where n > (stats[day]?.charged ?? -1) { stats[day, default: DayStats()].charged = n }
         }
@@ -1482,6 +1483,12 @@ final class Model: ObservableObject {
         case "calibrating":
             percent = 91; power = .charging; amps = 2400
             s["mode"] = "sailing"; s["macos_limit"] = "91"; s["target_limit"] = "91"; s["macos_calibration"] = "1"
+        case "topup":
+            percent = 88; power = .charging; amps = 2600; settings.fullCharge = true
+            s["mode"] = "full_charge"; s["macos_limit"] = "100"; s["target_limit"] = "100"
+        case "paused":
+            percent = 80; power = .charging; amps = 3000; settings.disabled = true
+            s["mode"] = "disabled"
         case "heat":
             percent = 67; power = .idle; amps = 0
             s["mode"] = "heat_protection"; s["macos_limit"] = "67"; s["target_limit"] = "67"; s["temperature"] = "35.8"
@@ -1530,7 +1537,9 @@ final class Model: ObservableObject {
                                                charged: high > 0 ? 62 : weekend ? 34 + i % 3 * 5 : i % 3 == 1 ? 0 : 18 + (i * 7) % 11)
         }
         stats = demo
+        demoLine()
         demoThermal(fan: !CommandLine.arguments.contains("--no-fan"))
+        thermalNow?.battery = temperature
         // --fan-state manual|raised|busy|failed|old: the fan setting for --preview.
         let args = CommandLine.arguments
         status["features"] = args.contains("old") ? "3" : "5"
@@ -1627,24 +1636,11 @@ final class Model: ObservableObject {
         }
     }
 
-    var icon: String { !daemonAlive ? "exclamationmark.triangle" : macosCalibrating ? "gauge.with.dots.needle.67percent" : Mode.symbol(mode) }
 
-    /// One word for the text menu bar style, above the percentage.
-    var menuWord: String {
-        if !daemonAlive { return L("ATTENTION") }
-        if power == .battery { return L("ON BATTERY") }
-        if macosCalibrating { return L("CALIBRATING") }
-        switch mode {
-        case "sailing": return L("HOLDING")
-        case "charging": return L("CHARGING")
-        case "heat_protection": return L("COOLING")
-        case "full_charge": return L("TOP-UP")
-        case "disabled": return L("OFF")
-        default: return "CHARGESURF"
-        }
+    /// What is happening, in the shared vocabulary (Mode, in Shared.swift).
+    var state: String {
+        Mode.state(mode, alive: daemonAlive, paused: settings.disabled, onAdapter: power != .battery, calibrating: macosCalibrating)
     }
-
-    var modeName: String { Mode.name(mode) }
 
     var modeDetail: String {
         switch mode {
@@ -1657,23 +1653,9 @@ final class Model: ObservableObject {
         }
     }
 
-    var powerText: String {
-        switch power {
-        case .charging: return L("Battery charging")
-        case .idle: return L("Running on adapter")
-        case .draining: return L("Plugged in, using the battery for a moment")
-        case .battery: return L("Running on battery")
-        }
-    }
-
     /// On battery the mode card says what happens when the Mac is plugged in,
     /// not what the daemon is doing (nothing charges on battery).
     var onBatteryCard: Bool { power == .battery && daemonAlive && !settings.disabled }
-
-    var cardTitle: String {
-        if onBatteryCard { return L("On battery") }
-        return mode == "sailing" ? L("Holding at %@", pct(shownPercent)) : modeName
-    }
 
     var cardDetail: String {
         guard onBatteryCard else { return modeDetail }
@@ -1685,16 +1667,10 @@ final class Model: ObservableObject {
     // MARK: Panel wording: one headline and one or two short lines per state.
 
     var headline: String {
-        if !daemonAlive { return L("Your battery isn't protected right now") }
-        if settings.disabled { return L("ChargeSurf is paused") }
-        if power == .battery { return L("On battery") }
-        if macosCalibrating { return L("macOS is calibrating the battery") }
-        switch mode {
+        switch state {
         case "sailing": return L("Holding at %@", pct(shownPercent))
         case "charging": return L("Charging to %@", pct(settings.upper))
-        case "full_charge": return L("Charging to 100%")
-        case "heat_protection": return L("Paused: battery is warm")
-        default: return modeName
+        default: return Mode.name(state)
         }
     }
 
@@ -1725,21 +1701,10 @@ final class Model: ObservableObject {
         }
     }
 
-    var headIcon: String {
-        if !daemonAlive { return "exclamationmark.triangle.fill" }
-        if settings.disabled { return "pause.circle" }
-        if power == .battery { return "battery.75percent" }
-        if macosCalibrating { return "gauge.with.dots.needle.67percent" }
-        return Mode.symbol(mode)
-    }
-
-    var headColor: Color {
-        if !daemonAlive { return .red }
-        if settings.disabled { return .gray }
-        if power == .battery { return .secondary }
-        if macosCalibrating { return .orange }
-        return Mode.color(mode)
-    }
+    var headIcon: String { Mode.symbol(state, percent: percent) }
+    var headColor: Color { Mode.color(state) }
+    /// The range in the slider: gray while it is not in force.
+    var rangeColor: Color { ["battery", "disabled", "unprotected"].contains(state) ? .secondary : Mode.color(state) }
 
     /// Second header line: time left on battery, or time to the current charge target.
     var timeText: String? {
@@ -1848,7 +1813,7 @@ struct HighContrast: DynamicProperty {
 struct CardBackground: ViewModifier {
     var color: Color = .primary
     var opacity: Double = 0.05
-    var radius: CGFloat = 10
+    var radius: CGFloat = Corner.card
     private let hc = HighContrast()
     func body(content: Content) -> some View {
         content
@@ -1859,7 +1824,7 @@ struct CardBackground: ViewModifier {
     }
 }
 extension View {
-    func card(_ color: Color = .primary, _ opacity: Double = 0.05, radius: CGFloat = 10) -> some View {
+    func card(_ color: Color = .primary, _ opacity: Double = 0.05, radius: CGFloat = Corner.card) -> some View {
         modifier(CardBackground(color: color, opacity: opacity, radius: radius))
     }
 }
@@ -1874,17 +1839,32 @@ struct BigNumber: View {
 }
 
 
-/// The surfing range as one control: drag the two handles to set the lower and the upper
-/// limit; ChargeSurf's mark shows the current charge. With keyboard navigation on, Tab focuses a
-/// handle and the arrow keys move it by 1%.
+/// A gauge needle: a small round head that narrows to a fine tip.
+struct Needle: Shape {
+    let head: CGFloat, tip: CGFloat
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.addArc(center: CGPoint(x: r.midX, y: r.minY + head / 2), radius: head / 2, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+        p.addArc(center: CGPoint(x: r.midX, y: r.maxY - tip / 2), radius: tip / 2, startAngle: .degrees(0), endAngle: .degrees(180), clockwise: false)
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// The charge range as one control: drag the two handles to set the lower and the upper limit,
+/// each with its number under it; a needle shows the current charge. With keyboard
+/// navigation on, Tab focuses a handle and the arrow keys move it by 1%.
 struct RangeSlider: View {
     @EnvironmentObject var m: Model
     let color: Color
     var editable = true
+    var note: String? = nil           // before the lower number, if there is room
+    var finish: String? = nil         // above the upper handle, if the needle is not in the way
     enum Handle: Hashable { case lower, upper }
     @FocusState private var focus: Handle?
     private let hc = HighContrast()
-    private let knob: CGFloat = 18
+    private static let knob: CGFloat = 18
+    private var knob: CGFloat { Self.knob }
 
     func value(_ h: Handle) -> Int { h == .lower ? m.settings.lower : m.settings.upper }
     func set(_ h: Handle, _ v: Int) {
@@ -1893,21 +1873,56 @@ struct RangeSlider: View {
     }
     func step(_ h: Handle, _ d: Int) { set(h, value(h) + d); m.save() }
 
+    // MARK: Where the numbers go
+
+    private static func x(_ v: Int, _ width: CGFloat) -> CGFloat { knob / 2 + (width - knob) * CGFloat(min(max(v, 0), 100)) / 100 }
+    private static func measure(_ s: String, _ style: NSFont.TextStyle) -> CGFloat {
+        ceil((s as NSString).size(withAttributes: [.font: NSFont.preferredFont(forTextStyle: style)]).width) + 4
+    }
+    /// Each number under its handle; close handles share one text between them.
+    private static func numbers(_ lower: Int, _ upper: Int, _ width: CGFloat) -> [(text: String, x: CGFloat, width: CGFloat)] {
+        func place(_ text: String, _ at: CGFloat) -> (text: String, x: CGFloat, width: CGFloat) {
+            let w = measure(text, .subheadline)
+            return (text, min(max(at, w / 2), width - w / 2), w)
+        }
+        let a = place(pct(lower), x(lower, width)), b = place(pct(upper), x(upper, width))
+        if b.x - b.width / 2 - a.x - a.width / 2 >= 4 { return [a, b] }
+        return [place("\(pct(lower)) – \(pct(upper))", (x(lower, width) + x(upper, width)) / 2)]
+    }
+    /// Whether `note` has room before the lower number in a slider of this width.
+    static func fits(_ note: String, lower: Int, upper: Int, width: CGFloat) -> Bool {
+        let n = numbers(lower, upper, width)
+        return n.count == 2 && measure(note, .caption1) + 2 <= n[0].x - n[0].width / 2
+    }
+
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width - knob
-            let x = { (v: Int) -> CGFloat in knob / 2 + w * CGFloat(min(max(v, 0), 100)) / 100 }
+            let width = g.size.width, w = width - knob
+            let x = { (v: Int) -> CGFloat in Self.x(v, width) }
             let lo = x(m.settings.lower), hi = x(m.settings.upper)
+            let numbers = Self.numbers(m.settings.lower, m.settings.upper, width)
             ZStack {
-                symbolImage(SailMark.name, size: 13).foregroundStyle(Color.sea)
-                    .position(x: x(m.percent), y: 7)
-                    .accessibilityLabel(L("Battery at %@", pct(m.percent)))
-                Capsule().fill(Color.primary.opacity(hc.on ? 0.25 : 0.1))
-                    .frame(width: g.size.width - 4, height: 6).position(x: g.size.width / 2, y: 26)
-                    .accessibilityHidden(true)
-                Capsule().fill(color.opacity(hc.on ? 1 : 0.8))
-                    .frame(width: max(hi - lo, 6), height: 6).position(x: (lo + hi) / 2, y: 26)
-                    .accessibilityHidden(true)
+                if let finish, case let half = Self.measure(finish, .caption1) / 2, case let at = min(hi, width - half), at - half - x(m.percent) > 6 {
+                    Text(finish).font(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                        .position(x: at, y: 7).accessibilityHidden(true)
+                }
+                // The track opens around the needle, so it reads on any color.
+                let gap = Needle(head: 8, tip: 5).path(in: CGRect(x: x(m.percent) - 4, y: 4, width: 8, height: 30))
+                let bar = { (from: CGFloat, to: CGFloat) in Path(roundedRect: CGRect(x: from, y: 23, width: max(to - from, 6), height: 6), cornerRadius: 3).subtracting(gap) }
+                bar(2, width - 2).fill(Color.primary.opacity(hc.on ? 0.25 : 0.1)).accessibilityHidden(true)
+                bar(lo, hi).fill(color.opacity(hc.on ? 1 : 0.8)).accessibilityHidden(true)
+                Needle(head: 4, tip: 1).fill(Color.primary.opacity(hc.on ? 1 : 0.85))
+                    .frame(width: 4, height: 26).position(x: x(m.percent), y: 19)
+                    .accessibilityElement().accessibilityLabel(L("Battery at %@", pct(m.percent)))
+                ForEach(numbers, id: \.text) { n in
+                    Text(n.text).font(.subheadline.weight(.medium)).monospacedDigit().fixedSize()
+                        .position(x: n.x, y: 45).accessibilityHidden(true)
+                }
+                if let note, Self.fits(note, lower: m.settings.lower, upper: m.settings.upper, width: width) {
+                    let right = numbers[0].x - numbers[0].width / 2 - 2
+                    Text(note).font(.caption).foregroundStyle(.secondary).fixedSize()
+                        .frame(width: right, alignment: .trailing).position(x: right / 2, y: 45)
+                }
                 ForEach(editable ? [Handle.lower, .upper] : [], id: \.self) { h in
                     Circle().fill(Color.white)
                         .shadow(color: .black.opacity(0.3), radius: 1, y: 0.5)
@@ -1932,7 +1947,7 @@ struct RangeSlider: View {
             }
             .coordinateSpace(name: "surf")
         }
-        .frame(height: 36)
+        .frame(height: 53)
         .accessibilityElement(children: editable ? .contain : .ignore)
         .accessibilityLabel(editable ? L("Charge range")
                             : L("Charge range %@ to %@, battery at %@", pct(m.settings.lower), pct(m.settings.upper), pct(m.percent)))
@@ -1949,27 +1964,6 @@ struct Row<Trailing: View>: View {
             trailing
         }
         .font(.callout)
-    }
-}
-
-/// The surfing range as a bar with the battery level on it, plus how long charging to the top takes.
-struct RangeSummary: View {
-    @EnvironmentObject var m: Model
-    var change: (() -> Void)? = nil
-    var editable = false
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Text(editable ? L("Lower and upper limit") : L("Charge range")).font(editable ? .callout : .callout.weight(.semibold))
-                if let change { Button(L("Change"), action: change).buttonStyle(.link).font(.caption) }
-                Spacer()
-                Text("\(pct(m.settings.lower)) – \(pct(m.settings.upper))")
-                    .font(.callout).monospacedDigit().foregroundStyle(.secondary)
-            }
-            // No time estimate here: the header shows one, and only while the Mac is really charging.
-            RangeSlider(color: Mode.color(m.mode), editable: editable)
-        }
-        .disabled(m.settings.disabled)
     }
 }
 
@@ -1992,12 +1986,12 @@ struct StatsBar: Identifiable {
     let date: Date, kind: String, hours: Double
 }
 
-/// The Stats page: how plugged-in time was spent this week or month, battery health over
-/// time, and a card to share.
+/// The History page: the last day as a line, how plugged-in time was spent this week or month,
+/// battery health over time, a dated record, and a card to share.
 struct StatsPage: View {
     @EnvironmentObject var m: Model
     var back: (() -> Void)? = nil
-    @State private var period = CommandLine.arguments.contains("--month") ? 30 : 7      // --month: for --preview
+    @State private var period = CommandLine.arguments.contains("--month") ? 30 : CommandLine.arguments.contains("--week") ? 7 : 1      // the flags: for --preview
     @State private var copied = false
     @Environment(\.windowShown) private var windowShown
 
@@ -2013,6 +2007,7 @@ struct StatsPage: View {
 
     private struct Shown: Equatable, Sendable {
         let stats: [String: DayStats], period: Int, copied: Bool, lower: Int, upper: Int, health: Int?, cycles: Int?, day: String
+        let line: LevelPoint?, points: Int, mac: Int, percent: Int, state: String, about: [String]
     }
 
     var body: some View {
@@ -2024,7 +2019,9 @@ struct StatsPage: View {
             return d
         }
         Held(shown: windowShown, key: Shown(stats: stats, period: period, copied: copied, lower: m.settings.lower, upper: m.settings.upper,
-                                            health: m.health?.maxCapacity, cycles: m.cycles, day: StatsLog.key(Date()))) { page }
+                                            health: m.health?.maxCapacity, cycles: m.cycles, day: StatsLog.key(Date()),
+                                            line: m.line.last, points: m.line.count, mac: m.macLevels.count,
+                                            percent: m.shownPercent, state: m.state, about: m.sublines)) { page }
             .equatable()
     }
 
@@ -2042,23 +2039,33 @@ struct StatsPage: View {
                 }
             }
             Picker(L("Period"), selection: $period) {
+                Text(L("24 hours")).tag(1)
                 Text(L("Week")).tag(7)
                 Text(L("Month")).tag(30)
             }
             .pickerStyle(.segmented).labelsHidden()
 
-            if let share = s.inRangeShare {
+            if period == 1 {
+                lastDay
+            } else if let share = s.inRangeShare {
                 HStack(alignment: .center, spacing: 10) {
                     BigNumber(text: pct(share))
                     Text(L("of plugged-in time between %@ and %@", pct(m.settings.lower), pct(m.settings.upper)))
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
+                let week = period == 7 ? m.lineParts(days: 7) : []
+                // The line once it knows a day's worth; until then, and for a month, bars.
+                if ChargeLine.totals(week).reduce(0, { $0 + ($1.state == ChargeLine.unknown ? 0 : $1.secs) }) >= 86400 {
+                    let now = Date().timeIntervalSince1970
+                    ChargeLineChart(parts: week, start: now - 7 * 86400, end: now, lower: m.settings.lower, upper: m.settings.upper, week: true, height: 130)
+                    ChargeLineTotals(parts: week, times: false)          // the times are in the rows below
+                } else {
                 Chart(bars) { b in
                     BarMark(x: .value("Day", b.date, unit: .day), y: .value("Hours", b.hours))
                         .foregroundStyle(by: .value("Kind", b.kind))
                 }
-                .chartForegroundStyleScale([L("In range"): Color.sea, L("Near 100%"): Color.orange, L("Other"): Color.gray.opacity(0.45)])
+                .chartForegroundStyleScale([L("In range"): Color.orbit, L("Near 100%"): Color.primary.opacity(0.6), L("Other"): Color.gray.opacity(0.4)])
                 .chartLegend(position: .bottom, spacing: 6)
                 .chartYAxis {
                     AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { v in
@@ -2069,6 +2076,7 @@ struct StatsPage: View {
                 .chartXAxis { DayChart.axis(period) }
                 .frame(height: 120)
                 .accessibilityLabel(L("Plugged-in hours per day"))
+                }
 
                 VStack(alignment: .leading, spacing: 4) {
                     Row(title: L("Plugged in")) { Text(hours(s.adapter)).monospacedDigit() }
@@ -2085,34 +2093,22 @@ struct StatsPage: View {
 
             Divider()
 
-            ChargedSection(stats: m.stats, period: period)
-
-            Divider()
-
-            // Battery health over time
-            VStack(alignment: .leading, spacing: 6) {
-                Text(L("Battery health")).font(.callout.weight(.semibold))
-                let all = StatsSummary(m.stats, days: 400)
-                HStack {
-                    Text(L("Health %@", pct(m.health?.maxCapacity ?? all.lastHealth ?? 100))).monospacedDigit()
-                    Text("·").foregroundStyle(.secondary)
-                    Text(L("%d cycles", m.cycles ?? 0)).monospacedDigit()
-                }
-                .font(.callout)
-                if let first = all.firstHealth {
-                    Text(L("Since %@: %@ cycles, health %@ → %@", first.date.formatted(.dateTime.day().month(.abbreviated)),
-                           (all.cyclesUsed ?? 0).formatted(), pct(first.value), pct(all.lastHealth ?? first.value)))
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
+            if period != 1 {
+                ChargedSection(stats: m.stats, period: period)
+                Divider()
             }
 
-            Divider()
+            RecordView(stats: m.stats)
+            let all = StatsSummary(m.stats, days: 400)
+            if let first = all.firstHealth {
+                Text(L("Since %@: %@ cycles, health %@ → %@", first.date.formatted(.dateTime.day().month(.abbreviated)),
+                       (all.cyclesUsed ?? 0).formatted(), pct(first.value), pct(all.lastHealth ?? first.value)))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
 
-            BadgesView(stats: m.stats)
+            if period != 1, s.inRangeShare != nil {
+                Divider()
 
-            Divider()
-
-            if s.inRangeShare != nil {
                 let card = ShareCard(summary: s, period: period, lower: m.settings.lower, upper: m.settings.upper,
                                      health: m.health?.maxCapacity)
                 HStack(spacing: 8) {
@@ -2134,6 +2130,40 @@ struct StatsPage: View {
                 .onChange(of: period) { _, _ in copied = false }
             }
         }
+    }
+}
+
+extension StatsPage {
+    /// The level now and since when, over the line of the last 24 hours.
+    @ViewBuilder private var lastDay: some View {
+        let now = Date().timeIntervalSince1970, parts = m.lineParts(days: 1)
+        HStack(alignment: .center, spacing: 10) {
+            BigNumber(text: pct(m.shownPercent))
+            VStack(alignment: .leading, spacing: 2) {
+                let name = Mode.name(m.state)
+                Text(parts.last?.state == m.state ? ChargeLine.since(parts).map { L("%@ since %@", name, moment($0)) } ?? name : name)
+                    .font(.callout.weight(.semibold))
+                if let about = m.sublines.last { Text(about).font(.caption).foregroundStyle(.secondary) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        if parts.isEmpty {
+            Text(L("Collecting data…")).font(.callout).foregroundStyle(.secondary).padding(.vertical, 8)
+        } else {
+            ChargeLineChart(parts: parts, start: now - 86400, end: now, lower: m.settings.lower, upper: m.settings.upper)
+            ChargeLineTotals(parts: parts)
+            if parts.contains(where: { $0.state == ChargeLine.unknown && $0.secs >= 60 }) {
+                Text(L("ChargeSurf records while it runs. The dashed parts come from macOS's own battery record."))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// The time, with the day if it wasn't today.
+    private func moment(_ t: Double) -> String {
+        let d = Date(timeIntervalSince1970: t)
+        return Calendar.current.isDateInToday(d) ? d.formatted(date: .omitted, time: .shortened) : d.formatted(.dateTime.weekday(.abbreviated).hour().minute())
     }
 }
 
@@ -2230,110 +2260,6 @@ struct ChargedSection: View {
     }
 }
 
-/// Milestones counted from the recorded days, two to a row.
-struct BadgesView: View {
-    let stats: [String: DayStats]
-    private let hc = HighContrast()
-    var body: some View {
-        let badges = Badge.all(stats)
-        // Days filled in from macOS's record have a charged percent but no counted time.
-        let since = stats.filter { $0.value.adapter + $0.value.battery > 0 }.keys.min().flatMap { k -> Date? in let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; return f.date(from: k) }
-        let inRange = stats.values.reduce(0) { $0 + $1.inRange }
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(L("Badges")).font(.callout.weight(.semibold))
-                Spacer()
-                Text(L("%d of %d", badges.filter(\.earned).count, badges.count)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
-            }
-            if let since, inRange >= 3600 {
-                Text(L("Since %@: %@ in the range instead of near 100%%.", since.formatted(.dateTime.day().month(.abbreviated)), hours(inRange)))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                ForEach(badges) { b in
-                    HStack(spacing: 8) {
-                        ZStack {
-                            Circle().fill(b.earned ? Color.sea.opacity(0.18) : Color.primary.opacity(hc.on ? 0.14 : 0.06))
-                            if !b.earned && b.progress > 0 {
-                                Circle().trim(from: 0, to: b.progress)
-                                    .stroke(Color.sea.opacity(0.7), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                                    .rotationEffect(.degrees(-90))
-                            }
-                            symbolImage(b.symbol, size: 15).font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(b.earned ? Color.sea : Color.secondary)
-                        }
-                        .frame(width: 30, height: 30)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(b.title).font(.caption.weight(.semibold)).foregroundStyle(b.earned ? .primary : .secondary)
-                                .lineLimit(1).minimumScaleFactor(0.8)
-                            Text(b.detail).font(.caption2).foregroundStyle(.secondary)
-                                .lineLimit(3).fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(6)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(hc.on ? 0.08 : 0.03)))
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(b.title)
-                    .accessibilityValue(b.earned ? L("Earned. %@", b.detail) : b.detail)
-                }
-            }
-        }
-    }
-}
-
-/// The image people share: the week or month in one card, in the app icon's sea colors.
-struct ShareCard: View {
-    let summary: StatsSummary, period: Int, lower: Int, upper: Int, health: Int?
-
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            LinearGradient(colors: [Color(red: 0.12, green: 0.56, blue: 0.70), Color(red: 0.04, green: 0.15, blue: 0.27)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            VStack(spacing: 0) {
-                Spacer()
-                ZStack {
-                    Wave(phase: 0.1, amplitude: 4, wavelength: 90, baseline: 0.35).fill(Color.white.opacity(0.08))
-                    Wave(phase: 0.55, amplitude: 5, wavelength: 120, baseline: 0.55).fill(Color.white.opacity(0.10))
-                }
-                .frame(height: 70)
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    symbolImage(SailMark.name, size: 15)
-                    Text("ChargeSurf").fontWeight(.semibold)
-                    Spacer()
-                    Text(period == 7 ? L("This week") : L("Last 30 days")).opacity(0.8)
-                }
-                .font(.system(size: 13))
-                Spacer(minLength: 4)
-                Text(pct(summary.inRangeShare ?? 0)).font(.system(size: 54, weight: .bold, design: .rounded))
-                Text(L("of plugged-in time between %@ and %@", pct(lower), pct(upper)))
-                    .font(.system(size: 14, weight: .medium)).opacity(0.9)
-                Spacer(minLength: 4)
-                HStack(spacing: 14) {
-                    Label(hours(summary.adapter), systemImage: "powerplug")
-                    Label(hours(summary.high), systemImage: "battery.100percent")
-                    if let h = health { Label(pct(h), systemImage: "heart") }
-                }
-                .font(.system(size: 12, weight: .medium)).opacity(0.9)
-                Text("mirakoz.github.io/ChargeSurf").font(.system(size: 10)).opacity(0.6)
-            }
-            .padding(20)
-        }
-        .foregroundStyle(.white)
-        .frame(width: 360, height: 220)
-        .clipShape(RoundedRectangle(cornerRadius: 18))
-    }
-
-    /// A 3x PNG-ready image of the card, for sharing or copying.
-    @MainActor func image() -> NSImage? {
-        let r = ImageRenderer(content: self.environment(\.colorScheme, .dark))
-        r.scale = 3
-        return r.nsImage
-    }
-}
-
 /// "Full by" on the Battery tab: a time of day and a switch. The top-up starts on its own,
 /// as late as possible, so the battery spends the least time at 100%.
 /// The pending "Full by" top-up in words, and whether it needs attention.
@@ -2412,46 +2338,6 @@ struct FullByRow: View {
     }
 }
 
-struct SwitchRow: View {
-    let title: String
-    @Binding var isOn: Bool
-    var body: some View {
-        HStack {
-            Text(title).font(.callout).accessibilityHidden(true)
-            Spacer()
-            Toggle(title, isOn: $isOn).labelsHidden().toggleStyle(AppSwitchStyle()).controlSize(.small)
-        }
-    }
-}
-
-/// A titled group of rows on a rounded background with thin separators, as in System Settings.
-struct SettingsGroup<Content: View>: View {
-    let title: String
-    var footer: String? = nil
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.callout.weight(.semibold)).padding(.leading, 4)
-            VStack(alignment: .leading, spacing: 0) {
-                Group(subviews: content) { rows in
-                    ForEach(rows.indices, id: \.self) { i in
-                        if i > 0 { Divider().padding(.leading, 10) }
-                        rows[i].padding(.horizontal, 10).padding(.vertical, 7)
-                    }
-                }
-            }
-            .font(.callout)
-            .toggleStyle(AppSwitchStyle()).controlSize(.small)
-            .card(.primary, 0.05, radius: 8)
-            if let f = footer {
-                Text(f).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 4)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-}
-
 /// A tappable row in a settings group: icon, title and a chevron (or an arrow for web links).
 struct LinkRow: View {
     let title: String, icon: String
@@ -2470,7 +2356,7 @@ struct LinkRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .background(hover ? Color.primary.opacity(0.05) : .clear, in: RoundedRectangle(cornerRadius: 5))
+        .background(hover ? Color.primary.opacity(0.05) : .clear, in: RoundedRectangle(cornerRadius: Corner.small))
         .onHover { hover = $0 }
     }
 }
@@ -2567,7 +2453,7 @@ struct GeneralSettings: View {
                 LabeledContent(L("Preview")) {
                     MenuBarLabel(previewOnBattery: true)
                         .padding(.horizontal, 8).padding(.vertical, 3)
-                        .card(.primary, 0.08, radius: 6)
+                        .card(.primary, 0.08, radius: Corner.small)
                 }
             }
             Section(L("Temperature")) {
@@ -2800,7 +2686,7 @@ struct UsageChart: View {
             // A bar rising from zero for each time slot (BarMark with xStart/xEnd drew floating dashes).
             RectangleMark(xStart: .value("Start", b.start), xEnd: .value("End", b.end),
                           yStart: .value("W", 0.0), yEnd: .value("W", b.watts))
-                .foregroundStyle(Color.sea.gradient)
+                .foregroundStyle(Color.orbit.gradient)
                 .clipShape(RoundedRectangle(cornerRadius: 1.5))
         }
         .chartXScale(domain: start...end)
@@ -3029,7 +2915,7 @@ struct DeviceCard: View {
         case .tablet: return symbol("ipad", "ipad.landscape")
         case .buds: return symbol("airpods.chargingcase.fill", "airpodspro.chargingcase.wireless.fill", "airpods")
         case .accessory: return symbol("cable.connector", "powerplug")
-        case .unknown: return symbol("powerplug.fill", "bolt.fill")
+        case .unknown: return symbol("cable.connector", "powerplug")
         case .other: return symbol("externaldrive.connected.to.line.below", "cable.connector")
         }
     }
@@ -3212,7 +3098,7 @@ struct PanelAlerts: View {
                 }
                 if let (text, warn) = fullByCaption(m) {
                     HStack(alignment: .firstTextBaseline) {
-                        InfoLine(icon: "alarm", text: L("Full by") + ": " + text, tint: warn ? .orange : Color.sea)
+                        InfoLine(icon: "alarm", text: L("Full by") + ": " + text, tint: warn ? .orange : Color.orbit)
                         Button(m.fullByDays != 0 ? L("Turn Off") : L("Cancel")) { m.setFullBy(false) }.buttonStyle(.link).font(.caption)
                     }
                 }
@@ -3233,7 +3119,7 @@ struct WindowSection: Identifiable {
     let id: String, title: String, icon: String
     static var all: [WindowSection] { [
         .init(id: "battery", title: L("Battery"), icon: "battery.75percent"),
-        .init(id: "power", title: L("Power"), icon: "bolt"),
+        .init(id: "power", title: L("Power"), icon: "powerplug"),
         .init(id: "devices", title: L("Devices"), icon: "cable.connector"),
         .init(id: "history", title: L("History"), icon: "chart.bar.xaxis"),
         .init(id: "temperature", title: L("Temperature"), icon: "thermometer.medium"),
@@ -3397,7 +3283,7 @@ struct BatteryPage: View {
             }
 
             Section {
-                RangeSummary(editable: true)
+                RangeSlider(color: m.rangeColor).disabled(m.settings.disabled)
             } header: {
                 Text(L("Charge range"))
             } footer: {
@@ -3409,7 +3295,7 @@ struct BatteryPage: View {
                     Button {
                         m.settings.fullCharge.toggle(); m.save()
                     } label: {
-                        Label(m.settings.fullCharge ? L("Stop charging to 100%") : L("Charge to 100% now"), systemImage: "battery.100percent.bolt")
+                        Label(m.settings.fullCharge ? L("Stop charging to 100%") : L("Charge to 100% now"), systemImage: Mode.toFull)
                     }
                     .disabled(m.settings.disabled || !m.daemonAlive)
                     Spacer()
@@ -3450,6 +3336,20 @@ struct BatteryPage: View {
     }
 }
 
+/// The menu bar's last image. The label is asked for every few seconds; the same image object
+/// again tells macOS that there is nothing to draw. An image with colors of its own is made
+/// again each minute, in case the menu bar turned light or dark behind it.
+@MainActor enum MenuBarImages {
+    private static var last: (key: String, minute: Int, image: NSImage)?
+    static func image(_ key: String, make: () -> NSImage) -> NSImage {
+        let minute = Int(Date().timeIntervalSince1970 / 60)
+        if let l = last, l.key == key, l.image.isTemplate || l.minute == minute { return l.image }
+        let made = make()
+        last = (key, minute, made)
+        return made
+    }
+}
+
 /// What the menu bar shows, according to the user's preferences.
 struct MenuBarLabel: View {
     @EnvironmentObject var m: Model
@@ -3478,80 +3378,68 @@ struct MenuBarLabel: View {
     /// battery look like any menu bar icon; the rest get a color and a sign, and the battery
     /// turns red at 10% or less on battery. Low Power Mode keeps its yellow, as elsewhere.
     var batteryLook: (color: NSColor?, glyph: String?) {
-        if !m.daemonAlive { return (.systemRed, "exclamationmark.triangle.fill") }
-        let sign: String? = m.macosCalibrating ? "arrow.up" : {
-            switch m.mode {
-            case "charging": return "bolt.fill"
-            case "heat_protection": return "thermometer.high"
-            case "full_charge": return "arrow.up"
-            case "disabled": return "pause.fill"
-            default: return nil
-            }
-        }()
-        if m.lowPowerMode { return (.systemYellow, m.power == .battery ? nil : sign) }
-        if m.power == .battery { return (m.shownPercent <= 10 ? .systemRed : nil, nil) }
-        if m.macosCalibrating { return (.systemBlue, sign) }
-        switch m.mode {
-        case "charging": return (.systemGreen, sign)
-        case "heat_protection": return (.systemOrange, sign)
-        case "full_charge": return (.systemBlue, sign)
-        case "disabled": return (.systemGray, sign)
-        default: return (nil, nil)
-        }
+        let state = m.state, plain = ["sailing", "battery"].contains(state)
+        let sign = plain ? nil : Mode.symbol(state)
+        if state == "unprotected" { return (.systemRed, sign) }
+        if m.lowPowerMode { return (.systemYellow, sign) }
+        if state == "battery", m.shownPercent <= 10 { return (.systemRed, nil) }
+        return (plain ? nil : NSColor(Mode.color(state)), sign)
     }
 
     var body: some View {
         Group {
             if style == "text" {
-                Image(nsImage: stackedLabel(top: previewOnBattery && m.power != .battery && showTimeOnBattery ? L("ON BATTERY") : m.menuWord, bottom: text.isEmpty ? pct(m.shownPercent) : text,
-                                            color: m.lowPowerMode ? .systemYellow : nil))
+                let top = previewOnBattery && m.power != .battery && showTimeOnBattery ? Mode.word("battery") : Mode.word(m.state)
+                let bottom = text.isEmpty ? pct(m.shownPercent) : text, low = m.lowPowerMode
+                Image(nsImage: MenuBarImages.image("text|\(top)|\(bottom)|\(low)") { stackedLabel(top: top, bottom: bottom, dot: low ? .systemYellow : nil) })
             } else if style == "battery" {
                 // The menu bar shows one image and one text: with the mode icon, icon and battery
                 // are drawn into a single image (a second Image would be dropped).
                 HStack(spacing: 4) {
-                    let look = batteryLook
-                    let battery = batteryLabel(percent: m.shownPercent, number: showPercent,
-                                               color: look.color, glyph: showIcon ? nil : look.glyph)
-                    if showIcon, let icon = menuIcon(m.icon, color: m.lowPowerMode ? .systemYellow : nil) {
-                        Image(nsImage: joinedLabel(icon, battery))
-                    } else {
-                        Image(nsImage: battery)
-                    }
+                    let look = batteryLook, percent = m.shownPercent, icon = showIcon ? m.headIcon : nil, low = m.lowPowerMode
+                    let number = showPercent, key = "battery|\(percent)|\(number)|\(m.state)|\(icon ?? "")|\(low)"
+                    Image(nsImage: MenuBarImages.image(key) {
+                        let battery = batteryLabel(percent: percent, number: number, color: look.color, glyph: icon == nil ? look.glyph : nil)
+                        guard let icon, let mark = menuIcon(icon, color: low ? .systemYellow : nil) else { return battery }
+                        return joinedLabel(mark, battery)
+                    })
                     if !text.isEmpty { Text(text).monospacedDigit() }
                 }
             } else {
                 HStack(spacing: 3) {
                     if showIcon || text.isEmpty {
-                        if m.lowPowerMode, let img = coloredSymbol(m.icon, .systemYellow) { Image(nsImage: img) }
-                        else { symbolImage(m.icon, size: 17) }
+                        if m.lowPowerMode, let img = coloredSymbol(m.headIcon, .systemYellow) { Image(nsImage: img) }
+                        else { symbolImage(m.headIcon, size: 17) }
                     }
                     if !text.isEmpty { Text(text).monospacedDigit() }
                 }
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("ChargeSurf, \(m.modeName), \(pct(m.shownPercent))")
+        .accessibilityLabel("ChargeSurf, \(Mode.name(m.state)), \(pct(m.shownPercent))")
     }
 }
 
 /// The text menu bar style: a small capitalized word above the percentage, both centered, drawn
-/// as one template image so the menu bar colors it (yellow in Low Power Mode). A MenuBarExtra
-/// label cannot stack two lines of text itself.
-func stackedLabel(top: String, bottom: String, color: NSColor?) -> NSImage {
+/// as one template image so the menu bar colors it. In Low Power Mode a yellow dot stands before it,
+/// and the text is drawn in the menu bar's own color. A MenuBarExtra label cannot stack two lines
+/// of text itself.
+func stackedLabel(top: String, bottom: String, dot: NSColor?) -> NSImage {
     let cjk = appLanguage.hasPrefix("zh") || appLanguage == "ja" || appLanguage == "ko"   // too fine at 7.5 pt
-    let ink = color ?? .black
+    let ink: NSColor = dot == nil ? .black : .labelColor       // labelColor resolves when drawn
     let t = NSAttributedString(string: top, attributes: [
         .font: NSFont.systemFont(ofSize: cjk ? 9 : 7.5, weight: .semibold), .kern: cjk ? 0 : 0.5, .foregroundColor: ink])
     let b = NSAttributedString(string: bottom, attributes: [
         .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold), .foregroundColor: ink])
     let ts = t.size(), bs = b.size()
-    let w = ceil(max(ts.width, bs.width)) + 2, h: CGFloat = 22
-    let img = NSImage(size: NSSize(width: w, height: h), flipped: false) { _ in
-        b.draw(at: NSPoint(x: (w - bs.width) / 2, y: 0))
-        t.draw(at: NSPoint(x: (w - ts.width) / 2, y: h - ts.height + 0.5))
+    let left: CGFloat = dot == nil ? 0 : 8, w = ceil(max(ts.width, bs.width)) + 2, h: CGFloat = 22
+    let img = NSImage(size: NSSize(width: left + w, height: h), flipped: false) { _ in
+        if let dot { dot.set(); NSBezierPath(ovalIn: NSRect(x: 0, y: h / 2 - 2.75, width: 5.5, height: 5.5)).fill() }
+        b.draw(at: NSPoint(x: left + (w - bs.width) / 2, y: 0))
+        t.draw(at: NSPoint(x: left + (w - ts.width) / 2, y: h - ts.height + 0.5))
         return true
     }
-    img.isTemplate = color == nil
+    img.isTemplate = dot == nil
     img.accessibilityDescription = "\(top) \(bottom)"
     return img
 }
@@ -3726,6 +3614,8 @@ struct OnboardingView: View {
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.openWindow) private var openWindow
     @AppStorage(Pref.onboardingDone) private var done = false
+    @AppStorage(Pref.style) private var style = "icon"
+    @AppStorage(Pref.tempUnit) private var tempUnit = ""
     @State private var others: [String] = []
 
     /// The first check that fails, as one sentence and the button that fixes it. Checks run quietly.
@@ -3758,23 +3648,33 @@ struct OnboardingView: View {
 
     func finish() { done = true; dismissWindow(id: "onboarding") }
 
+    /// A state as the menu bar shows it, in the style the user has, with its name and what it means.
+    private func sign(_ state: String, _ about: String) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            Group {
+                if style == "text" { Text(Mode.word(state)).font(.system(size: 9, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6) }
+                else { symbolImage(Mode.symbol(state), size: 17).font(.system(size: 15)) }
+            }
+            .frame(width: style == "text" ? 74 : 24)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(Mode.name(state)).font(.callout.weight(.medium))
+                Text(about).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
     var body: some View {
         let issue = issue
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
-                symbolImage(SailMark.name, size: 34).foregroundStyle(Color.sea)
-                Text(issue == nil ? L("ChargeSurf is protecting your battery") : L("Welcome to ChargeSurf"))
-                    .font(.title2.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                symbolImage(issue == nil ? m.headIcon : SailMark.name, size: 34).font(.system(size: 28)).foregroundStyle(issue == nil ? m.headColor : Color.orbit)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(issue == nil ? m.headline : L("Welcome to ChargeSurf"))
+                        .font(.title2.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                    if issue == nil { Text(L("ChargeSurf is protecting your battery")).foregroundStyle(.secondary) }
+                }
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(L("Keeps %@–%@", pct(m.settings.lower), pct(m.settings.upper))).font(.caption).foregroundStyle(.secondary)
-                RangeSlider(color: .sea, editable: false)
-            }
-            Text(L("While your Mac is plugged in, ChargeSurf keeps the battery between %@ and %@. Batteries last longer when they don't sit at 100%%.",
-                   pct(m.settings.lower), pct(m.settings.upper)))
-                .fixedSize(horizontal: false, vertical: true)
-            Text(L("Need a full battery for a trip? Click ChargeSurf in the menu bar and choose Charge to 100%."))
-                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
 
             if let issue {
                 VStack(alignment: .leading, spacing: 8) {
@@ -3792,12 +3692,26 @@ struct OnboardingView: View {
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .card(.orange, 0.08)
-            } else {
-                Label { Text(L("Everything is set up.")) } icon: {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                }
-                .font(.callout.weight(.medium))
             }
+
+            RangeSlider(color: .orbit, editable: false)
+            Text(L("While your Mac is plugged in, ChargeSurf keeps the battery between %@ and %@. Batteries last longer when they don't sit at 100%%.",
+                   pct(m.settings.lower), pct(m.settings.upper)))
+                .fixedSize(horizontal: false, vertical: true)
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L("What the menu bar will show")).font(.callout.weight(.semibold))
+                sign("sailing", L("Runs on the adapter. Charges again below %@.", pct(m.settings.lower)))
+                sign("charging", L("Charges up to %@.", pct(m.settings.upper)))
+                sign("heat_protection", L("The battery is at %@ or more. Charging resumes at %@.", temp(m.settings.heatStop), temp(m.settings.heatResume)))
+                sign("calibrating", L("It charges to 100% once. ChargeSurf can't stop this."))
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+
+            Text(L("Need a full battery for a trip? Click ChargeSurf in the menu bar and choose Charge to 100%."))
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
 
             HStack {
                 Button(L("Change Range…")) {
@@ -3865,7 +3779,7 @@ struct ChargeSurfApp: App {
     @StateObject private var m = Model(live: !CommandLine.arguments.contains("--preview"))
 
     init() {
-        // --preview out.png [--page main|battery|power|devices|history|temperature|settings|advanced|onboarding|menubar] [--dark] [--demo sailing|charging|heat|battery|lowpower [--no-fan]]: render to PNG and exit.
+        // --preview out.png [--page main|battery|power|devices|history|temperature|settings|advanced|onboarding|menubar] [--dark] [--demo sailing|charging|topup|heat|calibrating|battery|lowpower|paused|noservice [--no-fan]]: render to PNG and exit.
         let args = CommandLine.arguments
         // --notify-test [calibration]: ask for permission if needed and show a sample notification.
         if args.contains("--notify-test") {
@@ -3889,10 +3803,18 @@ struct ChargeSurfApp: App {
                 case "advanced": content = AnyView(AdvancedSettings().frame(width: 520, height: 1180))
                 case "battery", "history", "temperature", "stats", "charge", "overview":
                     model.section = WindowSection.normalized(page)
-                    content = AnyView(MainWindowDetail().frame(width: 560, height: model.section == "battery" ? 860 : model.section == "temperature" ? 880 : 750))
+                    content = AnyView(MainWindowDetail().frame(width: 560, height: model.section == "battery" ? 860 : model.section == "temperature" ? (model.hasFan ? 1080 : 760) : 750))
+                case "achievements":        // the four cards to share
+                    let r = BatteryRecord(model.stats)
+                    content = AnyView(HStack(spacing: 12) { ForEach(r.achievements) { AchievementCard(a: $0).clipShape(RoundedRectangle(cornerRadius: 18)) } }.padding(12))
+                case "achievementshare":    // what a click on an achievement opens, and the picture it hands over
+                    let card = BatteryRecord(model.stats).achievements.first.map { AchievementCard(a: $0) }
+                    if let t = card?.image()?.tiffRepresentation, let rep = NSBitmapImageRep(data: t) { print("shared picture: \(rep.pixelsWide)x\(rep.pixelsHigh)") }
+                    content = AnyView(Group { if let card { AchievementShare(card: card) } })
                 case "sharecard":
                     let s = StatsSummary(model.stats, days: 7)
-                    content = AnyView(ShareCard(summary: s, period: 7, lower: 60, upper: 80, health: 96))
+                    let range = args.firstIndex(of: "--range").map { args[$0 + 1].split(separator: "-").compactMap { Int($0) } } ?? [60, 80]
+                    content = AnyView(ShareCard(summary: s, period: 7, lower: range[0], upper: range[1], health: 96))
                 case "power": content = AnyView(PowerPage(openSettings: {}).padding(16).frame(width: 320).environment(\.inWindow, true))
                 case "devices": content = AnyView(DevicesPage(openSettings: {}).padding(16).frame(width: 320).environment(\.inWindow, true))
                 case "onboarding": content = AnyView(OnboardingView())

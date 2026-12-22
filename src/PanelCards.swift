@@ -9,7 +9,7 @@ import SwiftUI
 /// A small card: an icon, a value or an action, and a line about it.
 struct PanelTile: View {
     let icon: String, title: String, detail: String
-    var tint: Color = .sea
+    var tint: Color = .orbit
     var active = false                  // the thing it stands for is on
     var action: (() -> Void)? = nil
     @State private var hover = false
@@ -17,17 +17,16 @@ struct PanelTile: View {
     var body: some View {
         Button { action?() } label: {
             VStack(alignment: .leading, spacing: 3) {
-                symbolImage(icon, size: 15).foregroundStyle(active ? Color.white : tint).frame(height: 18)
+                symbolImage(icon, size: 15).foregroundStyle(tint).frame(height: 18)
                 Text(title).font(.callout.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
-                Text(detail).font(.caption).foregroundStyle(active ? Color.white.opacity(0.85) : .secondary)
+                Text(detail).font(.caption).foregroundStyle(active ? Color.primary.opacity(0.75) : .secondary)
                     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
             }
-            .foregroundStyle(active ? Color.white : .primary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 10).padding(.vertical, 9)
-            .background { if active { RoundedRectangle(cornerRadius: 12).fill(tint) } }
-            .card(.primary, active ? 0 : hover ? 0.1 : 0.055, radius: 12)
-            .contentShape(RoundedRectangle(cornerRadius: 12))
+            .card(active ? tint : .primary, active ? (hover ? 0.26 : 0.2) : hover ? 0.1 : 0.055)
+            .overlay { if active { RoundedRectangle(cornerRadius: Corner.card).strokeBorder(tint, lineWidth: 1.5) } }
+            .contentShape(RoundedRectangle(cornerRadius: Corner.card))
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
@@ -86,18 +85,14 @@ struct PanelCardView: View {
     }
 
     private var range: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(L("Charge range")).font(.callout.weight(.semibold))
-                Spacer()
-                Text("\(pct(m.settings.lower)) – \(pct(m.settings.upper))").font(.callout).monospacedDigit().foregroundStyle(.secondary)
-            }
-            RangeSlider(color: m.power == .battery || m.settings.disabled ? Color.secondary : Mode.color(m.mode), editable: true)
-        }
-        .disabled(m.settings.disabled || !m.daemonAlive)
-        .opacity(m.settings.disabled ? 0.5 : 1)
-        .padding(.horizontal, 10).padding(.vertical, 9)
-        .card(.primary, 0.055, radius: 12)
+        RangeSlider(color: m.rangeColor,
+                    note: m.rangeNote, finish: m.state == "charging" ? m.minutesToCharge(to: m.settings.upper).map {
+                        Date().addingTimeInterval(Double($0) * 60).formatted(date: .omitted, time: .shortened)
+                    } : nil)
+            .disabled(m.settings.disabled || !m.daemonAlive)
+            .opacity(m.settings.disabled ? 0.5 : 1)
+            .padding(.horizontal, 10).padding(.vertical, 8)
+            .card(.primary, 0.055)
     }
 
     private var charge: some View {
@@ -110,7 +105,7 @@ struct PanelCardView: View {
             if m.mode == "heat_protection" { return L("once it has cooled") }
             return m.minutesToCharge(to: 100).map { L("About %@", duration($0)) } ?? L("for a trip")
         }()
-        return PanelTile(icon: "battery.100percent.bolt", title: on ? L("Charging to 100%") : L("Charge to 100%"), detail: detail, tint: .green, active: on) {
+        return PanelTile(icon: Mode.toFull, title: on ? L("Charging to 100%") : L("Charge to 100%"), detail: detail, tint: .blue, active: on) {
             m.settings.fullCharge = !on; m.save()
         }
         .overlay(alignment: .topTrailing) {
@@ -126,7 +121,7 @@ struct PanelCardView: View {
     private var pause: some View {
         let off = m.settings.disabled
         return PanelTile(icon: off ? "play.fill" : "pause.fill", title: off ? L("Resume") : L("Pause"),
-                         detail: off ? L("charge range is off") : L("charge as usual"), tint: off ? .orange : .sea, active: off) {
+                         detail: off ? L("charge range is off") : L("charge as usual"), tint: off ? .gray : .orbit, active: off) {
             m.settings.disabled = !off; m.save()
         }
         .disabled(!m.daemonAlive)
@@ -143,13 +138,14 @@ struct PanelCardView: View {
             }
         }()
         return PanelTile(icon: "thermometer.medium", title: (r?.chip ?? r?.battery ?? m.temperature).map { temp(Int($0.rounded())) } ?? "–",
-                         detail: detail, tint: (r?.level ?? 0) >= 2 ? .orange : .sea) { open("temperature") }
+                         detail: detail, tint: (r?.level ?? 0) >= 2 ? .orange : .orbit) { open("temperature") }
     }
 
     private var power: some View {
         let p = m.powerNow
-        let detail = p == nil ? L("Power") : m.power == .battery || (p?.inMW ?? 0) <= 0 ? L("From the battery") : L("From the adapter")
-        return PanelTile(icon: "bolt.fill", title: p.map { fmt(Double($0.loadMW) / 1000, "W") } ?? "–", detail: detail) { open("power") }
+        let battery = m.power == .battery || (p?.inMW ?? 1) <= 0
+        let detail = p == nil ? L("Power") : battery ? L("From the battery") : L("From the adapter")
+        return PanelTile(icon: battery ? Mode.symbol("battery", percent: m.percent) : "powerplug.fill", title: p.map { fmt(Double($0.loadMW) / 1000, "W") } ?? "–", detail: detail) { open("power") }
     }
 
     private var fan: some View {
@@ -184,7 +180,7 @@ struct PanelCardView: View {
                 }
                 ForEach(list) { d in
                     HStack(spacing: 8) {
-                        Image(systemName: DeviceCard(d: d).icon).foregroundStyle(Color.sea).frame(width: 18)
+                        Image(systemName: DeviceCard(d: d).icon).foregroundStyle(Color.orbit).frame(width: 18)
                         Text(d.name).lineLimit(1).minimumScaleFactor(0.8)
                         Spacer(minLength: 6)
                         Text([(d.percent ?? d.levels.map(\.value).min()).map { pct($0) }, d.fullAt.map { L("full %@", $0.formatted(date: .omitted, time: .shortened)) }]
@@ -196,7 +192,7 @@ struct PanelCardView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 10).padding(.vertical, 9)
-            .card(.primary, 0.055, radius: 12).contentShape(RoundedRectangle(cornerRadius: 12))
+            .card(.primary, 0.055).contentShape(RoundedRectangle(cornerRadius: Corner.card))
         }
         .buttonStyle(.plain)
     }
@@ -208,7 +204,7 @@ struct PanelCardView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 10).padding(.vertical, 9)
-        .card(.primary, 0.055, radius: 12).contentShape(RoundedRectangle(cornerRadius: 12))
+        .card(.primary, 0.055).contentShape(RoundedRectangle(cornerRadius: Corner.card))
         .onTapGesture { open(page) }
         .accessibilityAddTraits(.isButton)
     }
@@ -269,24 +265,18 @@ extension Model {
         devices.filter { $0.kind != .accessory && ($0.percent != nil || !$0.levels.isEmpty || ($0.power?.mw ?? 0) >= 250) }
     }
 
-    /// The state in a word or two, so that the header keeps its height.
-    var shortHeadline: String {
-        if !daemonAlive { return L("Not protected") }
-        if settings.disabled { return L("Paused") }
-        if power == .battery { return L("On battery") }
-        if macosCalibrating { return L("macOS is calibrating") }
-        switch mode {
-        case "full_charge": return L("Charging to 100%")
-        case "heat_protection": return L("Cooling break")
-        default: return Mode.name(mode)
-        }
-    }
+    /// Said in the range card, next to the number it is about, when there is room for it.
+    var rangeNote: String? { state == "sailing" && power != .draining ? L("Charges again below") : nil }
 }
 
 extension Model {
-    /// The lines under it; two fit. The long explanation of a calibration is in the tooltip.
-    var panelLines: [String] {
-        guard daemonAlive, !settings.disabled, power != .battery, macosCalibrating else { return sublines }
+    /// The lines under the state's name; two fit. The long explanation of a calibration is in the tooltip.
+    /// `rangeCard`: the range card is in the panel, and says itself where charging starts again.
+    func panelLines(rangeCard: Bool) -> [String] {
+        if rangeCard, let n = rangeNote, RangeSlider.fits(n, lower: settings.lower, upper: settings.upper, width: Panel.width - 48) {
+            return [L("Running on adapter")]
+        }
+        guard state == "calibrating" else { return sublines }
         return [L("Charges to 100% once"), minutesToCharge(to: 100).map { L("About %@ left", duration($0)) }].compactMap { $0 }
     }
 }
@@ -299,6 +289,7 @@ private struct CardFrames: PreferenceKey {
 }
 
 struct Panel: View {
+    static let width: CGFloat = 320
     @EnvironmentObject var m: Model
     @Environment(\.openWindow) private var openWindow
     @AppStorage(Pref.panelCards) private var stored = ""
@@ -343,7 +334,7 @@ struct Panel: View {
             if editing { editor } else { footer }
         }
         .padding(14)
-        .frame(width: 320)
+        .frame(width: Self.width)
         .background { PanelShortcuts(openSettings: { open("settings") }, openWindow: { open("battery") }) }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in if !isPreview { editing = false } }
     }
@@ -354,9 +345,9 @@ struct Panel: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     symbolImage(m.headIcon, size: 14).foregroundStyle(m.headColor)
-                    Text(m.shortHeadline).font(.callout.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(Mode.name(m.state)).font(.callout.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 }
-                Text(m.panelLines.joined(separator: "\n")).font(.caption).foregroundStyle(.secondary)
+                Text(m.panelLines(rangeCard: cards.contains(.range)).joined(separator: "\n")).font(.caption).foregroundStyle(.secondary)
                     .lineLimit(2, reservesSpace: true).minimumScaleFactor(0.85)
                 if hardware, let raw = m.rawPercent, raw != m.percent {
                     Text(L("macOS shows %@", pct(m.percent))).font(.caption).foregroundStyle(.secondary)
@@ -374,7 +365,7 @@ struct Panel: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
                 .overlay {
-                    RoundedRectangle(cornerRadius: 12)
+                    RoundedRectangle(cornerRadius: Corner.card)
                         .strokeBorder(dragged == card ? Color.accentColor : Color.secondary.opacity(0.5), style: StrokeStyle(lineWidth: dragged == card ? 2 : 1, dash: dragged == card ? [] : [4, 3]))
                         .contentShape(Rectangle())
                         .gesture(drag(card))

@@ -1,14 +1,10 @@
 /* Translated with AI. Improvements are welcome: https://github.com/mirakoz/ChargeSurf/discussions */
 
-"Battery charging" = "正在充电";
 "Running on adapter" = "使用电源适配器供电";
-"Running on battery" = "使用电池供电";
 
 "Holding" = "保持";
 "Charging" = "充电中";
 "Heat protection" = "高温保护";
-"Full charge" = "完全充电";
-"Disabled" = "已停用";
 "Unknown" = "未知";
 
 "Charging up to %@" = "正在充电至 %@";
@@ -122,13 +118,10 @@
 "Note" = "提示";
 "Quit ChargeSurf" = "退出 ChargeSurf";
 "Battery at %@" = "电池 %@";
-"Change" = "更改";
 "ON BATTERY" = "电池";
 "HOLDING" = "保持";
 "CHARGING" = "充电";
 "COOLING" = "冷却";
-"TOP-UP" = "充满";
-"OFF" = "关闭";
 "Icon" = "图标";
 "Temperature unit" = "温度单位";
 "Automatic" = "自动";
@@ -151,8 +144,6 @@
 "Share" = "共享";
 "Copied" = "已复制";
 "Copy image" = "复制图像";
-"This week" = "本周";
-"Last 30 days" = "最近 30 天";
 "Charging to 100%% for %@" = "正在充至 100%%，目标 %@";
 "%@ · starts charging around %@" = "%@ · 约 %@ 开始充电";
 "Full by" = "充满时间";
@@ -169,26 +160,7 @@
 "Turns ChargeSurf's charge limit on or off." = "打开或关闭 ChargeSurf 的充电上限。";
 
 /* Badges */
-"Badges" = "徽章";
 "%d of %d" = "%d / %d";
-"Since %@: %@ in the range instead of near 100%%." = "自 %@ 起：%@ 在范围内，而不是接近 100%%。";
-"First wave" = "第一道浪";
-"1 hour in the range" = "在范围内 1 小时";
-"Steady week" = "稳定的一周";
-"%@+ in the range for a week" = "一周内 %@ 以上在范围内";
-"Best week so far: %@" = "目前最佳一周：%@";
-"Seven in a row" = "连续七天";
-"7 days in a row at %@+" = "连续 7 天达到 %@ 以上";
-"%d / 7 days in a row" = "连续 %d / 7 天";
-"100 hours" = "100 小时";
-"100 hours in the range" = "在范围内 100 小时";
-"500 hours" = "500 小时";
-"500 hours in the range" = "在范围内 500 小时";
-"%@ / %@ h" = "%@ / %@ 小时";
-"Cool head" = "冷静";
-"Heat protection stepped in" = "高温保护已介入";
-"Not needed yet" = "暂时不需要";
-"Earned. %@" = "已获得。%@";
 
 /* 0.3: main window, sleep, automatic Low Power Mode, links */
 "At %@ or below" = "%@ 或以下";
@@ -197,7 +169,6 @@
 "Heat protection is off" = "高温保护已关闭";
 "In the Shortcuts app, add Open URLs with one of these links. Click a row to copy its link." = "在“快捷指令”App 中，用以下任一链接添加“打开 URL”。点按一行即可拷贝链接。";
 "Low Power Mode is on" = "低电量模式已开启";
-"Lower and upper limit" = "下限和上限";
 "Never" = "永不";
 "Set the range to 60-80%" = "将范围设为 60-80%";
 "Show the battery's own level" = "显示电池自身电量";
@@ -220,18 +191,15 @@
 "Holding at %@" = "保持在 %@";
 
 /* Single-page panel */
-"Your battery isn't protected right now" = "电池当前未受保护";
 "ChargeSurf is paused" = "ChargeSurf 已暂停";
 "Charging to %@" = "正在充电至 %@";
 "Charging to 100%" = "正在充电至 100%";
-"Paused: battery is warm" = "已暂停：电池过热";
 "About %@ left" = "约剩 %@";
 "ChargeSurf isn't running in the background" = "ChargeSurf 未在后台运行";
 "Your Mac charges to 100% as usual" = "Mac 照常充电至 100%";
 "Then back to %@–%@" = "之后回到 %@–%@";
 "%@ now, charging resumes at %@" = "当前 %@，降至 %@ 后继续充电";
 "Charging resumes at %@" = "降至 %@ 后继续充电";
-"Keeps %@–%@" = "保持在 %@–%@";
 "Change…" = "更改…";
 "Now (about %@)" = "现在（约 %@）";
 "Now" = "现在";
@@ -269,7 +237,6 @@
 "Continue Anyway" = "仍然继续";
 "Diagnostics" = "诊断";
 "Don't charge while the Mac is asleep" = "Mac 睡眠时不充电";
-"Everything is set up." = "一切就绪。";
 "Finish Setup…" = "完成设置…";
 "Fix…" = "修复…";
 "General" = "通用";
@@ -367,17 +334,12 @@
 "Critical" = "严重";
 "ChargeSurf can't read this Mac's temperature sensors." = "ChargeSurf 无法读取这台 Mac 的温度传感器。";
 "24 hours" = "24 小时";
-"at the chip's hottest spot now" = "芯片当前最热处的温度";
 "macOS keeps the fan off while the Mac is cool enough." = "Mac 温度不高时，macOS 会让风扇保持停转。";
 "Temperature, last 24 hours" = "过去 24 小时的温度";
 "Fan speed (rpm)" = "风扇转速（转/分）";
 "Fan speed, last 24 hours" = "过去 24 小时的风扇转速";
 "The chart appears after about ten minutes." = "图表大约十分钟后出现。";
-"Highest of each day" = "每天的最高温度";
-"Highest temperature of each day" = "每天的最高温度";
 "Hours the fan ran" = "风扇运转小时数";
-"Chip, highest" = "芯片最高温度";
-"Battery, highest" = "电池最高温度";
 "Battery at %@ or more" = "电池达到 %@ 或以上的时间";
 "High heat level" = "发热程度高的时间";
 "At a high heat level, macOS slows the Mac down to cool it." = "发热程度高时，macOS 会降低 Mac 的速度来散热。";
@@ -445,3 +407,47 @@
 "It charges to 100% this time and ignores the charge limit. ChargeSurf can't prevent this." = "这次会充电至 100%，并忽略充电上限。ChargeSurf 无法阻止。";
 "Notify me when macOS calibrates the battery" = "macOS 校准电池时通知我";
 "macOS then charges to 100% and ignores the charge limit." = "此时 macOS 会充电至 100%，并忽略充电上限。";
+
+/* 0.6: the line, one name per state */
+"TO 100%" = "充至 100%";
+"PAUSED" = "已暂停";
+"Charges again below" = "再次充电线";
+"%@ since %@" = "%1$@（自 %2$@ 起）";
+"Not recorded" = "无记录";
+"Battery level, last 24 hours" = "电池电量，过去 24 小时";
+"Battery level, last 7 days" = "电池电量，过去 7 天";
+"ChargeSurf records while it runs. The dashed parts come from macOS's own battery record." = "ChargeSurf 在运行时记录。虚线部分来自 macOS 自己的电池记录。";
+"First cooling break" = "首次降温暂停";
+"%@ between %@ and %@" = "%2$@ 到 %3$@ 之间 %1$@";
+"%@ of plugged-in time" = "占接通电源时间的 %@";
+"This week, plugged in for %@" = "本周接通电源 %@";
+"Last 30 days, plugged in for %@" = "过去 30 天接通电源 %@";
+"Battery health %@" = "电池健康 %@";
+"%@ near 100%%" = "接近 100%% 的时间 %@";
+"What the menu bar will show" = "菜单栏会显示什么";
+"Runs on the adapter. Charges again below %@." = "由电源适配器供电。低于 %@ 时再次充电。";
+"Charges up to %@." = "充电至 %@。";
+"The battery is at %@ or more. Charging resumes at %@." = "电池温度达到 %1$@ 或更高。降至 %2$@ 后继续充电。";
+"Battery, now" = "电池，当前";
+"Charging pauses at %@" = "达到 %@ 时暂停充电";
+"pauses at %@" = "%@ 暂停";
+"resumes at %@" = "%@ 继续";
+"Battery, highest of each day" = "电池，每天最高";
+"Chip, highest of each day" = "芯片，每天最高";
+"Chip, hottest spot" = "芯片最热处";
+"Highest" = "最高";
+"Battery temperature, last 24 hours" = "电池温度，过去 24 小时";
+"Chip temperature, last 24 hours" = "芯片温度，过去 24 小时";
+
+/* 0.6: achievements */
+"Achievements" = "成就";
+"Held in the range" = "保持在范围内";
+"Days in a row in the range" = "连续在范围内的天数";
+"Longest on one cycle" = "单次循环最长";
+"after %d cycles" = "%d 次循环后";
+"battery health after %d cycles" = "%d 次循环后的电池健康";
+"in my charge range instead of near 100%" = "保持在我的充电范围内，而不是接近 100%";
+"in a row in my charge range" = "连续保持在我的充电范围内";
+"on a single charge cycle" = "仅用一次充电循环";
+"now %@" = "现在 %@";
+"Next: %@" = "下一个：%@";

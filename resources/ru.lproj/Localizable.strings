@@ -1,12 +1,8 @@
 /* Translated with AI. Improvements are welcome: https://github.com/mirakoz/ChargeSurf/discussions */
-"Battery charging" = "Аккумулятор заряжается";
 "Running on adapter" = "Работа от адаптера";
-"Running on battery" = "Работа от аккумулятора";
 "Holding" = "Удержание";
 "Charging" = "Зарядка";
 "Heat protection" = "Защита от перегрева";
-"Full charge" = "Полный заряд";
-"Disabled" = "Выключено";
 "Unknown" = "Неизвестно";
 "Charging up to %@" = "Зарядка до %@";
 "Battery is hot, charging paused" = "Аккумулятор нагрет, зарядка приостановлена";
@@ -109,13 +105,10 @@
 "Note" = "Примечание";
 "Quit ChargeSurf" = "Завершить ChargeSurf";
 "Battery at %@" = "Заряд %@";
-"Change" = "Изменить";
 "ON BATTERY" = "БАТАРЕЯ";
 "HOLDING" = "УДЕРЖАНИЕ";
 "CHARGING" = "ЗАРЯДКА";
 "COOLING" = "ОСТЫВАЕТ";
-"TOP-UP" = "ДОЗАРЯДКА";
-"OFF" = "ВЫКЛ";
 "Icon" = "Значок";
 "Temperature unit" = "Единица температуры";
 "Automatic" = "Авто";
@@ -138,8 +131,6 @@
 "Share" = "Поделиться";
 "Copied" = "Скопировано";
 "Copy image" = "Копировать";
-"This week" = "Эта неделя";
-"Last 30 days" = "Последние 30 дней";
 "Charging to 100%% for %@" = "Заряжается до 100 %% к %@";
 "%@ · starts charging around %@" = "%@ · зарядка начнется около %@";
 "Full by" = "Полный к";
@@ -156,26 +147,7 @@
 "Turns ChargeSurf's charge limit on or off." = "Включает или выключает ограничение заряда ChargeSurf.";
 
 /* Badges */
-"Badges" = "Значки";
 "%d of %d" = "%d из %d";
-"Since %@: %@ in the range instead of near 100%%." = "С %@: %@ в диапазоне, а не около 100 %%.";
-"First wave" = "Первая волна";
-"1 hour in the range" = "1 час в диапазоне";
-"Steady week" = "Ровная неделя";
-"%@+ in the range for a week" = "Неделя с %@+ в диапазоне";
-"Best week so far: %@" = "Лучшая неделя: %@";
-"Seven in a row" = "Семь подряд";
-"7 days in a row at %@+" = "7 дней подряд с %@+";
-"%d / 7 days in a row" = "%d / 7 дней подряд";
-"100 hours" = "100 часов";
-"100 hours in the range" = "100 часов в диапазоне";
-"500 hours" = "500 часов";
-"500 hours in the range" = "500 часов в диапазоне";
-"%@ / %@ h" = "%@ / %@ ч";
-"Cool head" = "Хладнокровие";
-"Heat protection stepped in" = "Сработала защита от перегрева";
-"Not needed yet" = "Пока не понадобилась";
-"Earned. %@" = "Получен. %@";
 
 /* 0.3: main window, sleep, automatic Low Power Mode, links */
 "At %@ or below" = "При %@ или ниже";
@@ -184,7 +156,6 @@
 "Heat protection is off" = "Защита от перегрева выключена";
 "In the Shortcuts app, add Open URLs with one of these links. Click a row to copy its link." = "В приложении «Быстрые команды» добавьте «Открыть URL» с одной из этих ссылок. Нажмите на строку, чтобы скопировать ссылку.";
 "Low Power Mode is on" = "Режим энергосбережения включён";
-"Lower and upper limit" = "Нижний и верхний предел";
 "Never" = "Никогда";
 "Set the range to 60-80%" = "Установить диапазон 60–80 %";
 "Show the battery's own level" = "Показывать собственный уровень аккумулятора";
@@ -207,18 +178,15 @@
 "Holding at %@" = "Удерживается на %@";
 
 /* Single-page panel */
-"Your battery isn't protected right now" = "Аккумулятор сейчас не защищен";
 "ChargeSurf is paused" = "ChargeSurf на паузе";
 "Charging to %@" = "Зарядка до %@";
 "Charging to 100%" = "Зарядка до 100 %";
-"Paused: battery is warm" = "Пауза: аккумулятор нагрелся";
 "About %@ left" = "Осталось около %@";
 "ChargeSurf isn't running in the background" = "ChargeSurf не работает в фоне";
 "Your Mac charges to 100% as usual" = "Mac заряжается до 100 % как обычно";
 "Then back to %@–%@" = "Затем снова %@–%@";
 "%@ now, charging resumes at %@" = "Сейчас %@, зарядка продолжится при %@";
 "Charging resumes at %@" = "Зарядка продолжится при %@";
-"Keeps %@–%@" = "Держит %@–%@";
 "Change…" = "Изменить…";
 "Now (about %@)" = "Сейчас (около %@)";
 "Now" = "Сейчас";
@@ -256,7 +224,6 @@
 "Continue Anyway" = "Все равно продолжить";
 "Diagnostics" = "Диагностика";
 "Don't charge while the Mac is asleep" = "Не заряжать, пока Mac спит";
-"Everything is set up." = "Все готово.";
 "Finish Setup…" = "Завершить установку…";
 "Fix…" = "Починить…";
 "General" = "Основные";
@@ -354,17 +321,12 @@
 "Critical" = "Критический";
 "ChargeSurf can't read this Mac's temperature sensors." = "ChargeSurf не может прочитать датчики температуры этого Mac.";
 "24 hours" = "24 часа";
-"at the chip's hottest spot now" = "сейчас в самой горячей точке чипа";
 "macOS keeps the fan off while the Mac is cool enough." = "macOS не включает вентилятор, пока Mac не нагрелся.";
 "Temperature, last 24 hours" = "Температура за последние 24 часа";
 "Fan speed (rpm)" = "Скорость вентилятора (об/мин)";
 "Fan speed, last 24 hours" = "Скорость вентилятора за последние 24 часа";
 "The chart appears after about ten minutes." = "График появится примерно через десять минут.";
-"Highest of each day" = "Максимум за каждый день";
-"Highest temperature of each day" = "Максимальная температура за каждый день";
 "Hours the fan ran" = "Часы работы вентилятора";
-"Chip, highest" = "Чип, максимум";
-"Battery, highest" = "Аккумулятор, максимум";
 "Battery at %@ or more" = "Аккумулятор при %@ и выше";
 "High heat level" = "Высокий уровень нагрева";
 "At a high heat level, macOS slows the Mac down to cool it." = "При высоком уровне нагрева macOS замедляет Mac, чтобы он остыл.";
@@ -432,3 +394,47 @@
 "It charges to 100% this time and ignores the charge limit. ChargeSurf can't prevent this." = "На этот раз он заряжает до 100 % и игнорирует ограничение заряда. ChargeSurf не может этому помешать.";
 "Notify me when macOS calibrates the battery" = "Уведомлять, когда macOS калибрует аккумулятор";
 "macOS then charges to 100% and ignores the charge limit." = "В это время macOS заряжает до 100 % и игнорирует ограничение заряда.";
+
+/* 0.6: the line, one name per state */
+"TO 100%" = "ДО 100 %";
+"PAUSED" = "ПАУЗА";
+"Charges again below" = "Снова зарядит ниже";
+"%@ since %@" = "%1$@ с %2$@";
+"Not recorded" = "Нет записи";
+"Battery level, last 24 hours" = "Уровень заряда за последние 24 часа";
+"Battery level, last 7 days" = "Уровень заряда за последние 7 дней";
+"ChargeSurf records while it runs. The dashed parts come from macOS's own battery record." = "ChargeSurf ведёт запись, пока работает. Пунктирные участки взяты из собственных данных macOS об аккумуляторе.";
+"First cooling break" = "Первая пауза на охлаждение";
+"%@ between %@ and %@" = "%1$@ от %2$@ до %3$@";
+"%@ of plugged-in time" = "%@ времени от сети";
+"This week, plugged in for %@" = "На этой неделе от сети: %@";
+"Last 30 days, plugged in for %@" = "За 30 дней от сети: %@";
+"Battery health %@" = "Состояние аккумулятора: %@";
+"%@ near 100%%" = "%@ почти на 100 %%";
+"What the menu bar will show" = "Что покажет строка меню";
+"Runs on the adapter. Charges again below %@." = "Работает от адаптера. Снова зарядит ниже %@.";
+"Charges up to %@." = "Заряжает до %@.";
+"The battery is at %@ or more. Charging resumes at %@." = "Аккумулятор нагрелся до %1$@ или выше. Зарядка продолжится при %2$@.";
+"Battery, now" = "Аккумулятор сейчас";
+"Charging pauses at %@" = "Зарядка остановится при %@";
+"pauses at %@" = "пауза при %@";
+"resumes at %@" = "продолжение при %@";
+"Battery, highest of each day" = "Аккумулятор, максимум за день";
+"Chip, highest of each day" = "Чип, максимум за день";
+"Chip, hottest spot" = "Чип, самая горячая точка";
+"Highest" = "Максимум";
+"Battery temperature, last 24 hours" = "Температура аккумулятора за последние 24 часа";
+"Chip temperature, last 24 hours" = "Температура чипа за последние 24 часа";
+
+/* 0.6: achievements */
+"Achievements" = "Достижения";
+"Held in the range" = "Удержание в диапазоне";
+"Days in a row in the range" = "Дней подряд в диапазоне";
+"Longest on one cycle" = "Самый долгий цикл";
+"after %d cycles" = "циклов: %d";
+"battery health after %d cycles" = "состояние аккумулятора, циклов: %d";
+"in my charge range instead of near 100%" = "в моём диапазоне заряда, а не около 100 %";
+"in a row in my charge range" = "подряд в моём диапазоне заряда";
+"on a single charge cycle" = "на одном цикле зарядки";
+"now %@" = "сейчас %@";
+"Next: %@" = "Дальше · %@";

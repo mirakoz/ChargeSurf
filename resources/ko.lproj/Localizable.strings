@@ -1,12 +1,8 @@
 /* Translated with AI. Improvements are welcome: https://github.com/mirakoz/ChargeSurf/discussions */
-"Battery charging" = "충전 중";
 "Running on adapter" = "전원 어댑터로 작동 중";
-"Running on battery" = "배터리로 작동 중";
 "Holding" = "유지";
 "Charging" = "충전";
 "Heat protection" = "고온 보호";
-"Full charge" = "완충";
-"Disabled" = "꺼짐";
 "Unknown" = "알 수 없음";
 "Charging up to %@" = "%@까지 충전 중";
 "Battery is hot, charging paused" = "배터리가 뜨거워 충전 일시 정지됨";
@@ -109,13 +105,10 @@
 "Note" = "참고";
 "Quit ChargeSurf" = "ChargeSurf 종료";
 "Battery at %@" = "배터리 %@";
-"Change" = "변경";
 "ON BATTERY" = "배터리";
 "HOLDING" = "유지";
 "CHARGING" = "충전 중";
 "COOLING" = "냉각 중";
-"TOP-UP" = "완충";
-"OFF" = "끔";
 "Icon" = "아이콘";
 "Temperature unit" = "온도 단위";
 "Automatic" = "자동";
@@ -138,8 +131,6 @@
 "Share" = "공유";
 "Copied" = "복사됨";
 "Copy image" = "이미지 복사";
-"This week" = "이번 주";
-"Last 30 days" = "최근 30일";
 "Charging to 100%% for %@" = "%@까지 100%%로 충전 중";
 "%@ · starts charging around %@" = "%@ · %@쯤 충전 시작";
 "Full by" = "완충 시각";
@@ -156,26 +147,7 @@
 "Turns ChargeSurf's charge limit on or off." = "ChargeSurf의 충전 한도를 켜거나 끕니다.";
 
 /* Badges */
-"Badges" = "배지";
 "%d of %d" = "%d / %d";
-"Since %@: %@ in the range instead of near 100%%." = "%@부터: 100%% 근처 대신 범위 안에서 %@.";
-"First wave" = "첫 파도";
-"1 hour in the range" = "범위 안에서 1시간";
-"Steady week" = "꾸준한 한 주";
-"%@+ in the range for a week" = "한 주 동안 범위 안 %@ 이상";
-"Best week so far: %@" = "지금까지 최고의 주: %@";
-"Seven in a row" = "7일 연속";
-"7 days in a row at %@+" = "7일 연속 %@ 이상";
-"%d / 7 days in a row" = "연속 %d / 7일";
-"100 hours" = "100시간";
-"100 hours in the range" = "범위 안에서 100시간";
-"500 hours" = "500시간";
-"500 hours in the range" = "범위 안에서 500시간";
-"%@ / %@ h" = "%@ / %@시간";
-"Cool head" = "침착함";
-"Heat protection stepped in" = "고온 보호가 작동했습니다";
-"Not needed yet" = "아직 필요 없었습니다";
-"Earned. %@" = "획득. %@";
 
 /* 0.3: main window, sleep, automatic Low Power Mode, links */
 "At %@ or below" = "%@ 이하";
@@ -184,7 +156,6 @@
 "Heat protection is off" = "고온 보호가 꺼져 있음";
 "In the Shortcuts app, add Open URLs with one of these links. Click a row to copy its link." = "단축어 앱에서 이 링크 중 하나로 'URL 열기'를 추가하세요. 행을 클릭하면 링크가 복사됩니다.";
 "Low Power Mode is on" = "저전력 모드 켜짐";
-"Lower and upper limit" = "하한과 상한";
 "Never" = "안 함";
 "Set the range to 60-80%" = "범위를 60~80%로 설정";
 "Show the battery's own level" = "배터리 자체 잔량 표시";
@@ -207,18 +178,15 @@
 "Holding at %@" = "%@에서 유지 중";
 
 /* Single-page panel */
-"Your battery isn't protected right now" = "지금 배터리가 보호되지 않아요";
 "ChargeSurf is paused" = "ChargeSurf 일시 정지됨";
 "Charging to %@" = "%@까지 충전 중";
 "Charging to 100%" = "100%까지 충전 중";
-"Paused: battery is warm" = "일시 정지: 배터리 과열";
 "About %@ left" = "약 %@ 남음";
 "ChargeSurf isn't running in the background" = "ChargeSurf가 백그라운드에서 실행되지 않아요";
 "Your Mac charges to 100% as usual" = "Mac이 평소처럼 100%까지 충전해요";
 "Then back to %@–%@" = "이후 %@–%@로 돌아감";
 "%@ now, charging resumes at %@" = "현재 %@, %@에서 충전 재개";
 "Charging resumes at %@" = "%@에서 충전 재개";
-"Keeps %@–%@" = "%@–%@ 유지";
 "Change…" = "변경…";
 "Now (about %@)" = "지금 (약 %@)";
 "Now" = "지금";
@@ -256,7 +224,6 @@
 "Continue Anyway" = "그래도 계속";
 "Diagnostics" = "진단";
 "Don't charge while the Mac is asleep" = "Mac이 잠자는 동안 충전 안 함";
-"Everything is set up." = "모두 준비됐어요.";
 "Finish Setup…" = "설정 마치기…";
 "Fix…" = "복구…";
 "General" = "일반";
@@ -354,17 +321,12 @@
 "Critical" = "위험";
 "ChargeSurf can't read this Mac's temperature sensors." = "ChargeSurf가 이 Mac의 온도 센서를 읽을 수 없습니다.";
 "24 hours" = "24시간";
-"at the chip's hottest spot now" = "현재 칩에서 가장 뜨거운 부분";
 "macOS keeps the fan off while the Mac is cool enough." = "Mac이 충분히 시원하면 macOS가 팬을 꺼 둡니다.";
 "Temperature, last 24 hours" = "온도, 지난 24시간";
 "Fan speed (rpm)" = "팬 속도(rpm)";
 "Fan speed, last 24 hours" = "팬 속도, 지난 24시간";
 "The chart appears after about ten minutes." = "그래프는 약 10분 후에 나타납니다.";
-"Highest of each day" = "일별 최고 온도";
-"Highest temperature of each day" = "일별 최고 온도";
 "Hours the fan ran" = "팬 작동 시간";
-"Chip, highest" = "칩 최고 온도";
-"Battery, highest" = "배터리 최고 온도";
 "Battery at %@ or more" = "배터리 %@ 이상인 시간";
 "High heat level" = "발열 수준이 높은 시간";
 "At a high heat level, macOS slows the Mac down to cool it." = "발열 수준이 높으면 macOS가 Mac을 식히기 위해 속도를 늦춥니다.";
@@ -432,3 +394,47 @@
 "It charges to 100% this time and ignores the charge limit. ChargeSurf can't prevent this." = "이번에는 충전 한도를 무시하고 100%까지 충전해요. ChargeSurf가 막을 수 없어요.";
 "Notify me when macOS calibrates the battery" = "macOS가 배터리를 보정하면 알림";
 "macOS then charges to 100% and ignores the charge limit." = "이때 macOS는 충전 한도를 무시하고 100%까지 충전해요.";
+
+/* 0.6: the line, one name per state */
+"TO 100%" = "100%까지";
+"PAUSED" = "일시 정지";
+"Charges again below" = "다시 충전 시작";
+"%@ since %@" = "%1$@ · %2$@부터";
+"Not recorded" = "기록 없음";
+"Battery level, last 24 hours" = "배터리 잔량, 최근 24시간";
+"Battery level, last 7 days" = "배터리 잔량, 최근 7일";
+"ChargeSurf records while it runs. The dashed parts come from macOS's own battery record." = "ChargeSurf는 실행 중일 때 기록합니다. 점선 부분은 macOS 자체 배터리 기록에서 가져온 것입니다.";
+"First cooling break" = "첫 식히기";
+"%@ between %@ and %@" = "%2$@~%3$@에서 %1$@";
+"%@ of plugged-in time" = "전원 연결 시간의 %@";
+"This week, plugged in for %@" = "이번 주 전원 연결: %@";
+"Last 30 days, plugged in for %@" = "최근 30일 전원 연결: %@";
+"Battery health %@" = "배터리 성능 %@";
+"%@ near 100%%" = "100%% 근처에서 %@";
+"What the menu bar will show" = "메뉴 막대에 표시되는 내용";
+"Runs on the adapter. Charges again below %@." = "어댑터로 작동합니다. %@ 아래로 내려가면 다시 충전합니다.";
+"Charges up to %@." = "%@까지 충전합니다.";
+"The battery is at %@ or more. Charging resumes at %@." = "배터리가 %1$@ 이상입니다. %2$@에서 충전을 재개합니다.";
+"Battery, now" = "배터리, 현재";
+"Charging pauses at %@" = "%@에서 충전 일시 정지";
+"pauses at %@" = "정지 %@";
+"resumes at %@" = "재개 %@";
+"Battery, highest of each day" = "배터리, 일별 최고";
+"Chip, highest of each day" = "칩, 일별 최고";
+"Chip, hottest spot" = "칩, 가장 뜨거운 곳";
+"Highest" = "최고";
+"Battery temperature, last 24 hours" = "배터리 온도, 최근 24시간";
+"Chip temperature, last 24 hours" = "칩 온도, 최근 24시간";
+
+/* 0.6: achievements */
+"Achievements" = "업적";
+"Held in the range" = "범위 안에서 유지";
+"Days in a row in the range" = "범위 안 연속 일수";
+"Longest on one cycle" = "한 사이클 최장 기간";
+"after %d cycles" = "사이클 %d회 후";
+"battery health after %d cycles" = "사이클 %d회 후 배터리 성능 상태";
+"in my charge range instead of near 100%" = "100% 근처가 아닌 내 충전 범위에서 유지";
+"in a row in my charge range" = "연속으로 내 충전 범위 유지";
+"on a single charge cycle" = "충전 사이클 단 한 번으로";
+"now %@" = "현재 %@";
+"Next: %@" = "다음: %@";

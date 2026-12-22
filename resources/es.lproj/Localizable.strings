@@ -1,12 +1,8 @@
 /* Translated with AI. Improvements are welcome: https://github.com/mirakoz/ChargeSurf/discussions */
-"Battery charging" = "Cargando batería";
 "Running on adapter" = "Usando el adaptador";
-"Running on battery" = "Usando la batería";
 "Holding" = "Mantenida";
 "Charging" = "Carga";
 "Heat protection" = "Protección térmica";
-"Full charge" = "Carga completa";
-"Disabled" = "Desactivado";
 "Unknown" = "Desconocido";
 "Charging up to %@" = "Cargando hasta %@";
 "Battery is hot, charging paused" = "Batería caliente, carga en pausa";
@@ -109,13 +105,10 @@
 "Note" = "Nota";
 "Quit ChargeSurf" = "Salir de ChargeSurf";
 "Battery at %@" = "Batería al %@";
-"Change" = "Cambiar";
 "ON BATTERY" = "BATERÍA";
 "HOLDING" = "MANTENIDA";
 "CHARGING" = "CARGANDO";
 "COOLING" = "ENFRIANDO";
-"TOP-UP" = "COMPLETA";
-"OFF" = "APAGADO";
 "Icon" = "Icono";
 "Temperature unit" = "Unidad de temperatura";
 "Automatic" = "Automática";
@@ -138,8 +131,6 @@
 "Share" = "Compartir";
 "Copied" = "Copiada";
 "Copy image" = "Copiar imagen";
-"This week" = "Esta semana";
-"Last 30 days" = "Últimos 30 días";
 "Charging to 100%% for %@" = "Cargando al 100%% para las %@";
 "%@ · starts charging around %@" = "%@ · empieza a cargar hacia las %@";
 "Full by" = "Lleno a las";
@@ -156,26 +147,7 @@
 "Turns ChargeSurf's charge limit on or off." = "Activa o desactiva el límite de carga de ChargeSurf.";
 
 /* Badges */
-"Badges" = "Insignias";
 "%d of %d" = "%d de %d";
-"Since %@: %@ in the range instead of near 100%%." = "Desde el %@: %@ en el rango en lugar de cerca del 100%%.";
-"First wave" = "Primera ola";
-"1 hour in the range" = "1 hora en el rango";
-"Steady week" = "Semana estable";
-"%@+ in the range for a week" = "%@+ en el rango durante una semana";
-"Best week so far: %@" = "Mejor semana: %@";
-"Seven in a row" = "Siete seguidos";
-"7 days in a row at %@+" = "7 días seguidos con %@+";
-"%d / 7 days in a row" = "%d / 7 días seguidos";
-"100 hours" = "100 horas";
-"100 hours in the range" = "100 horas en el rango";
-"500 hours" = "500 horas";
-"500 hours in the range" = "500 horas en el rango";
-"%@ / %@ h" = "%@ / %@ h";
-"Cool head" = "Cabeza fría";
-"Heat protection stepped in" = "La protección térmica actuó";
-"Not needed yet" = "Aún no hizo falta";
-"Earned. %@" = "Conseguida. %@";
 
 /* 0.3: main window, sleep, automatic Low Power Mode, links */
 "At %@ or below" = "Al %@ o menos";
@@ -184,7 +156,6 @@
 "Heat protection is off" = "La protección térmica está desactivada";
 "In the Shortcuts app, add Open URLs with one of these links. Click a row to copy its link." = "En la app Atajos, añade «Abrir URL» con uno de estos enlaces. Haz clic en una fila para copiar su enlace.";
 "Low Power Mode is on" = "El modo de bajo consumo está activado";
-"Lower and upper limit" = "Límites inferior y superior";
 "Never" = "Nunca";
 "Set the range to 60-80%" = "Fijar el rango en 60-80%";
 "Show the battery's own level" = "Mostrar el nivel propio de la batería";
@@ -207,18 +178,15 @@
 "Holding at %@" = "Mantenida en %@";
 
 /* Single-page panel */
-"Your battery isn't protected right now" = "Tu batería no está protegida ahora";
 "ChargeSurf is paused" = "ChargeSurf está en pausa";
 "Charging to %@" = "Cargando hasta %@";
 "Charging to 100%" = "Cargando al 100%";
-"Paused: battery is warm" = "En pausa: batería caliente";
 "About %@ left" = "Quedan unos %@";
 "ChargeSurf isn't running in the background" = "ChargeSurf no se está ejecutando en segundo plano";
 "Your Mac charges to 100% as usual" = "Tu Mac carga al 100% como siempre";
 "Then back to %@–%@" = "Luego vuelve a %@–%@";
 "%@ now, charging resumes at %@" = "%@ ahora, la carga sigue a %@";
 "Charging resumes at %@" = "La carga sigue a %@";
-"Keeps %@–%@" = "Mantiene %@–%@";
 "Change…" = "Cambiar…";
 "Now (about %@)" = "Ahora (unos %@)";
 "Now" = "Ahora";
@@ -256,7 +224,6 @@
 "Continue Anyway" = "Continuar de todos modos";
 "Diagnostics" = "Diagnóstico";
 "Don't charge while the Mac is asleep" = "No cargar mientras el Mac está en reposo";
-"Everything is set up." = "Todo está listo.";
 "Finish Setup…" = "Terminar instalación…";
 "Fix…" = "Reparar…";
 "General" = "General";
@@ -354,17 +321,12 @@
 "Critical" = "Crítico";
 "ChargeSurf can't read this Mac's temperature sensors." = "ChargeSurf no puede leer los sensores de temperatura de este Mac.";
 "24 hours" = "24 horas";
-"at the chip's hottest spot now" = "ahora en el punto más caliente del chip";
 "macOS keeps the fan off while the Mac is cool enough." = "macOS mantiene el ventilador apagado mientras el Mac está lo bastante fresco.";
 "Temperature, last 24 hours" = "Temperatura, últimas 24 horas";
 "Fan speed (rpm)" = "Velocidad del ventilador (rpm)";
 "Fan speed, last 24 hours" = "Velocidad del ventilador, últimas 24 horas";
 "The chart appears after about ten minutes." = "El gráfico aparece al cabo de unos diez minutos.";
-"Highest of each day" = "Máximo de cada día";
-"Highest temperature of each day" = "Temperatura máxima de cada día";
 "Hours the fan ran" = "Horas de funcionamiento del ventilador";
-"Chip, highest" = "Chip, máximo";
-"Battery, highest" = "Batería, máximo";
 "Battery at %@ or more" = "Batería a %@ o más";
 "High heat level" = "Nivel térmico alto";
 "At a high heat level, macOS slows the Mac down to cool it." = "Con un nivel térmico alto, macOS ralentiza el Mac para enfriarlo.";
@@ -432,3 +394,47 @@
 "It charges to 100% this time and ignores the charge limit. ChargeSurf can't prevent this." = "Esta vez carga hasta el 100 % e ignora el límite de carga. ChargeSurf no puede evitarlo.";
 "Notify me when macOS calibrates the battery" = "Avisarme cuando macOS calibre la batería";
 "macOS then charges to 100% and ignores the charge limit." = "macOS carga entonces hasta el 100 % e ignora el límite de carga.";
+
+/* 0.6: the line, one name per state */
+"TO 100%" = "AL 100%";
+"PAUSED" = "EN PAUSA";
+"Charges again below" = "Recarga por debajo de";
+"%@ since %@" = "%1$@ desde %2$@";
+"Not recorded" = "Sin registro";
+"Battery level, last 24 hours" = "Nivel de la batería, últimas 24 horas";
+"Battery level, last 7 days" = "Nivel de la batería, últimos 7 días";
+"ChargeSurf records while it runs. The dashed parts come from macOS's own battery record." = "ChargeSurf registra mientras está abierto. Los tramos discontinuos vienen del registro de batería de macOS.";
+"First cooling break" = "Primera pausa por calor";
+"%@ between %@ and %@" = "%1$@ entre %2$@ y %3$@";
+"%@ of plugged-in time" = "%@ del tiempo enchufado";
+"This week, plugged in for %@" = "Esta semana, enchufado %@";
+"Last 30 days, plugged in for %@" = "Últimos 30 días, enchufado %@";
+"Battery health %@" = "Salud de la batería: %@";
+"%@ near 100%%" = "%@ cerca del 100%%";
+"What the menu bar will show" = "Lo que verás en la barra de menús";
+"Runs on the adapter. Charges again below %@." = "Funciona con el adaptador. Vuelve a cargar por debajo de %@.";
+"Charges up to %@." = "Carga hasta %@.";
+"The battery is at %@ or more. Charging resumes at %@." = "La batería está a %1$@ o más. La carga sigue a %2$@.";
+"Battery, now" = "Batería, ahora";
+"Charging pauses at %@" = "La carga se pausa a %@";
+"pauses at %@" = "pausa a %@";
+"resumes at %@" = "sigue a %@";
+"Battery, highest of each day" = "Batería, máximo de cada día";
+"Chip, highest of each day" = "Chip, máximo de cada día";
+"Chip, hottest spot" = "Chip, punto más caliente";
+"Highest" = "Máximo";
+"Battery temperature, last 24 hours" = "Temperatura de la batería, últimas 24 horas";
+"Chip temperature, last 24 hours" = "Temperatura del chip, últimas 24 horas";
+
+/* 0.6: achievements */
+"Achievements" = "Logros";
+"Held in the range" = "Mantenida en el rango";
+"Days in a row in the range" = "Días seguidos en el rango";
+"Longest on one cycle" = "Ciclo más largo";
+"after %d cycles" = "tras %d ciclos";
+"battery health after %d cycles" = "de salud de la batería tras %d ciclos";
+"in my charge range instead of near 100%" = "en mi rango de carga y no cerca del 100%";
+"in a row in my charge range" = "seguidos en mi rango de carga";
+"on a single charge cycle" = "con un solo ciclo de carga";
+"now %@" = "ahora %@";
+"Next: %@" = "Siguiente: %@";

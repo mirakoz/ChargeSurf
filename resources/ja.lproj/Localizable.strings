@@ -1,12 +1,8 @@
 /* Translated with AI. Improvements are welcome: https://github.com/mirakoz/ChargeSurf/discussions */
-"Battery charging" = "充電中";
 "Running on adapter" = "電源アダプタで動作中";
-"Running on battery" = "バッテリーで動作中";
 "Holding" = "維持";
 "Charging" = "充電";
 "Heat protection" = "高温保護";
-"Full charge" = "フル充電";
-"Disabled" = "オフ";
 "Unknown" = "不明";
 "Charging up to %@" = "%@まで充電中";
 "Battery is hot, charging paused" = "バッテリーが高温のため充電を一時停止中";
@@ -109,13 +105,10 @@
 "Note" = "メモ";
 "Quit ChargeSurf" = "ChargeSurfを終了";
 "Battery at %@" = "バッテリー %@";
-"Change" = "変更";
 "ON BATTERY" = "バッテリー";
 "HOLDING" = "維持";
 "CHARGING" = "充電中";
 "COOLING" = "冷却中";
-"TOP-UP" = "満充電";
-"OFF" = "オフ";
 "Icon" = "アイコン";
 "Temperature unit" = "温度の単位";
 "Automatic" = "自動";
@@ -138,8 +131,6 @@
 "Share" = "共有";
 "Copied" = "コピーしました";
 "Copy image" = "画像をコピー";
-"This week" = "今週";
-"Last 30 days" = "過去30日間";
 "Charging to 100%% for %@" = "%@ に向けて100%%まで充電中";
 "%@ · starts charging around %@" = "%@ · 充電開始は %@ ごろ";
 "Full by" = "満充電の時刻";
@@ -156,26 +147,7 @@
 "Turns ChargeSurf's charge limit on or off." = "ChargeSurfの充電上限をオンまたはオフにします。";
 
 /* Badges */
-"Badges" = "バッジ";
 "%d of %d" = "%d / %d";
-"Since %@: %@ in the range instead of near 100%%." = "%@から：100%%付近ではなく範囲内で%@。";
-"First wave" = "最初の波";
-"1 hour in the range" = "範囲内で1時間";
-"Steady week" = "安定した1週間";
-"%@+ in the range for a week" = "1週間、範囲内が%@以上";
-"Best week so far: %@" = "これまでの最高の週：%@";
-"Seven in a row" = "7日連続";
-"7 days in a row at %@+" = "7日連続で%@以上";
-"%d / 7 days in a row" = "連続%d / 7日";
-"100 hours" = "100時間";
-"100 hours in the range" = "範囲内で100時間";
-"500 hours" = "500時間";
-"500 hours in the range" = "範囲内で500時間";
-"%@ / %@ h" = "%@ / %@ 時間";
-"Cool head" = "クールヘッド";
-"Heat protection stepped in" = "高温保護が作動しました";
-"Not needed yet" = "まだ必要ありません";
-"Earned. %@" = "獲得済み。%@";
 
 /* 0.3: main window, sleep, automatic Low Power Mode, links */
 "At %@ or below" = "%@以下";
@@ -184,7 +156,6 @@
 "Heat protection is off" = "高温保護はオフです";
 "In the Shortcuts app, add Open URLs with one of these links. Click a row to copy its link." = "ショートカットAppで、これらのリンクのいずれかを使って「URLを開く」を追加してください。行をクリックするとリンクをコピーします。";
 "Low Power Mode is on" = "低電力モードはオンです";
-"Lower and upper limit" = "下限と上限";
 "Never" = "しない";
 "Set the range to 60-80%" = "範囲を60〜80%にする";
 "Show the battery's own level" = "バッテリー自体の残量を表示";
@@ -207,18 +178,15 @@
 "Holding at %@" = "%@で維持中";
 
 /* Single-page panel */
-"Your battery isn't protected right now" = "現在バッテリーは保護されていません";
 "ChargeSurf is paused" = "ChargeSurfは一時停止中";
 "Charging to %@" = "%@まで充電中";
 "Charging to 100%" = "100%まで充電中";
-"Paused: battery is warm" = "一時停止：バッテリー高温";
 "About %@ left" = "残り約%@";
 "ChargeSurf isn't running in the background" = "ChargeSurfがバックグラウンドで動作していません";
 "Your Mac charges to 100% as usual" = "Macは通常どおり100%まで充電します";
 "Then back to %@–%@" = "その後%@〜%@に戻ります";
 "%@ now, charging resumes at %@" = "現在%@、%@で充電を再開";
 "Charging resumes at %@" = "%@で充電を再開";
-"Keeps %@–%@" = "%@〜%@を維持";
 "Change…" = "変更…";
 "Now (about %@)" = "今すぐ（約%@）";
 "Now" = "今すぐ";
@@ -256,7 +224,6 @@
 "Continue Anyway" = "このまま続ける";
 "Diagnostics" = "診断";
 "Don't charge while the Mac is asleep" = "Macのスリープ中は充電しない";
-"Everything is set up." = "準備ができました。";
 "Finish Setup…" = "セットアップを完了…";
 "Fix…" = "修復…";
 "General" = "一般";
@@ -354,17 +321,12 @@
 "Critical" = "危険";
 "ChargeSurf can't read this Mac's temperature sensors." = "ChargeSurfはこのMacの温度センサーを読み取れません。";
 "24 hours" = "24時間";
-"at the chip's hottest spot now" = "現在のチップの最も熱い部分";
 "macOS keeps the fan off while the Mac is cool enough." = "Macが十分に冷えている間、macOSはファンを止めています。";
 "Temperature, last 24 hours" = "温度（過去24時間）";
 "Fan speed (rpm)" = "ファンの回転数（rpm）";
 "Fan speed, last 24 hours" = "ファンの回転数（過去24時間）";
 "The chart appears after about ten minutes." = "グラフは約10分後に表示されます。";
-"Highest of each day" = "1日ごとの最高温度";
-"Highest temperature of each day" = "1日ごとの最高温度";
 "Hours the fan ran" = "ファンの動作時間";
-"Chip, highest" = "チップの最高温度";
-"Battery, highest" = "バッテリーの最高温度";
 "Battery at %@ or more" = "バッテリーが%@以上の時間";
 "High heat level" = "発熱レベルが高い時間";
 "At a high heat level, macOS slows the Mac down to cool it." = "発熱レベルが高いとき、macOSはMacを冷やすために動作を遅くします。";
@@ -432,3 +394,47 @@
 "It charges to 100% this time and ignores the charge limit. ChargeSurf can't prevent this." = "今回は充電上限を無視して100%まで充電します。ChargeSurfでは止められません。";
 "Notify me when macOS calibrates the battery" = "macOSがバッテリーを調整するときに通知";
 "macOS then charges to 100% and ignores the charge limit." = "その間、macOSは充電上限を無視して100%まで充電します。";
+
+/* 0.6: the line, one name per state */
+"TO 100%" = "100%へ";
+"PAUSED" = "一時停止";
+"Charges again below" = "充電再開";
+"%@ since %@" = "%1$@（%2$@から）";
+"Not recorded" = "記録なし";
+"Battery level, last 24 hours" = "バッテリー残量、過去24時間";
+"Battery level, last 7 days" = "バッテリー残量、過去7日間";
+"ChargeSurf records while it runs. The dashed parts come from macOS's own battery record." = "ChargeSurfは動作中に記録します。破線の部分はmacOS自身のバッテリー記録によるものです。";
+"First cooling break" = "最初の冷却休止";
+"%@ between %@ and %@" = "%2$@〜%3$@で%1$@";
+"%@ of plugged-in time" = "電源接続時間の%@";
+"This week, plugged in for %@" = "今週の電源接続時間：%@";
+"Last 30 days, plugged in for %@" = "過去30日間の電源接続時間：%@";
+"Battery health %@" = "バッテリーの状態：%@";
+"%@ near 100%%" = "100%%付近で%@";
+"What the menu bar will show" = "メニューバーの表示";
+"Runs on the adapter. Charges again below %@." = "アダプタで動作します。%@を下回ると再び充電します。";
+"Charges up to %@." = "%@まで充電します。";
+"The battery is at %@ or more. Charging resumes at %@." = "バッテリーが%1$@以上です。%2$@で充電を再開します。";
+"Battery, now" = "バッテリー（現在）";
+"Charging pauses at %@" = "%@で充電を休止";
+"pauses at %@" = "休止 %@";
+"resumes at %@" = "再開 %@";
+"Battery, highest of each day" = "バッテリー、1日ごとの最高";
+"Chip, highest of each day" = "チップ、1日ごとの最高";
+"Chip, hottest spot" = "チップの最高温部";
+"Highest" = "最高";
+"Battery temperature, last 24 hours" = "バッテリーの温度、過去24時間";
+"Chip temperature, last 24 hours" = "チップの温度、過去24時間";
+
+/* 0.6: achievements */
+"Achievements" = "実績";
+"Held in the range" = "範囲内で保持";
+"Days in a row in the range" = "範囲内の連続日数";
+"Longest on one cycle" = "1サイクルの最長";
+"after %d cycles" = "充放電 %d 回後";
+"battery health after %d cycles" = "充放電 %d 回後のバッテリーの状態";
+"in my charge range instead of near 100%" = "100%付近ではなく、自分の充電範囲で保持";
+"in a row in my charge range" = "連続で自分の充電範囲内";
+"on a single charge cycle" = "1回の充放電サイクルで";
+"now %@" = "現在 %@";
+"Next: %@" = "次の目標: %@";

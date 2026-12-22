@@ -97,6 +97,12 @@ enum MacBatteryRecord {
         charged(files(days: days, folder: folder).flatMap(\.readings), now: Date().timeIntervalSince1970)
     }
 
+    /// The levels of the last `days` days, for the line on the History page.
+    static func levels(days: Int, folder: URL = folder) -> [Reading] {
+        let since = Date().timeIntervalSince1970 - Double(days) * 86400
+        return files(days: days, folder: folder).flatMap(\.readings).filter { $0.time > since }.sorted { $0.time < $1.time }
+    }
+
     /// Temperatures only from format 3.3 on: those are hundredths of a degree (checked against the
     /// battery's own sensors). Older files use another unit.
     static func loadWarmest(days: Int, folder: URL = folder, key: (Date) -> String) -> [String: (celsius: Double, time: Double)] {

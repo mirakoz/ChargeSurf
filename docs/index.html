@@ -24,7 +24,7 @@
   "description": "Free, open-source battery charge limiter for Apple Silicon MacBooks on macOS 27: a charge range (60-80% by default), holding the charge on adapter power, heat protection and a menu bar app with power, charger and USB-C device details.",
   "applicationCategory": "UtilitiesApplication",
   "operatingSystem": "macOS 27 or later (Apple Silicon MacBook)",
-  "softwareVersion": "0.5.3",
+  "softwareVersion": "0.6.0",
   "license": "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
   "url": "https://mirakoz.github.io/ChargeSurf/",
@@ -54,19 +54,34 @@
 }
 </script>
 <style>
-  :root { --bg:#f6f8fa; --card:#ffffff; --text:#1f2328; --muted:#59636e; --line:#d1d9e0; --accent:#0b6e8f; --sea:#1fa84a; --code:#eef2f5; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --card:#151b23; --text:#e6edf3; --muted:#9198a1; --line:#30363d; --accent:#4cc3e6; --sea:#5be07a; --code:#1c2330; } }
+  :root { --bg:#f6f8fa; --card:#ffffff; --text:#1f2328; --muted:#59636e; --line:#d1d9e0; --accent:#0b6e8f; --code:#eef2f5; --hold:#12708f; --charge:#1a7f37; --heat:#b35900; --cal:#0a60c9; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --card:#151b23; --text:#e6edf3; --muted:#9198a1; --line:#30363d; --accent:#4cc3e6; --code:#1c2330; --hold:#54bde0; --charge:#4ac26b; --heat:#f0a04b; --cal:#6aa9ff; } }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
   .wrap { max-width:880px; margin:0 auto; padding:0 16px; }
-  header { background:linear-gradient(160deg,#1e8fb3,#0b2545); color:#fff; padding:56px 0 48px; }
-  header .wrap { display:flex; gap:28px; align-items:center; flex-wrap:wrap; }
-  header img { width:128px; height:128px; }
-  h1 { margin:0 0 8px; font-size:clamp(28px,5vw,42px); line-height:1.15; }
-  header p { margin:0 0 20px; color:#d6eef6; max-width:560px; }
-  .btn { display:inline-block; padding:10px 18px; border-radius:8px; font-weight:600; text-decoration:none; margin:0 8px 8px 0; }
-  .btn.primary { background:#fff; color:#0b2545; }
-  .btn.ghost { border:1px solid rgba(255,255,255,.6); color:#fff; }
+  header { padding:32px 0 4px; }
+  .name { display:flex; align-items:center; gap:10px; margin:0 0 20px; font-weight:600; }
+  h1 { margin:0 0 10px; font-size:clamp(28px,5vw,42px); line-height:1.15; text-wrap:balance; }
+  .lead { margin:0 0 18px; color:var(--muted); max-width:680px; }
+  .btn { display:inline-block; padding:9px 17px; border-radius:8px; font-weight:600; text-decoration:none; margin:0 6px 8px 0; border:1px solid var(--line); color:var(--text); background:var(--card); }
+  .btn.primary { background:var(--hold); border-color:var(--hold); color:var(--bg); }
+  figure { margin:22px 0 0; }
+  figcaption, .small { color:var(--muted); font-size:14px; }
+  svg.day { display:block; width:100%; height:auto; }
+  svg.narrow { display:none; }
+  @media (max-width:600px) { svg.wide { display:none; } svg.narrow { display:block; } }
+  .day .band { fill:var(--hold); opacity:.13; } .day .grid { stroke:var(--line); }
+  .day text { fill:var(--muted); } .day .lim { fill:var(--text); font-weight:600; }
+  .day .ln { fill:none; stroke-width:3.5; stroke-linecap:round; } .day .dot { fill:var(--hold); }
+  .day .lb { font-weight:700; letter-spacing:.03em; }
+  .day .ln.hold { stroke:var(--hold); } .day .ln.charge { stroke:var(--charge); } .day .ln.heat { stroke:var(--heat); } .day .ln.batt { stroke:var(--muted); }
+  .day .lb.hold { fill:var(--hold); } .day .lb.charge { fill:var(--charge); } .day .lb.heat { fill:var(--heat); }
+  .words { margin:0; } .words div { display:grid; grid-template-columns:130px 1fr; gap:4px 20px; padding:13px 0; border-top:1px solid var(--line); }
+  .words dt { font-size:20px; font-weight:600; line-height:1.2; font-variant-numeric:tabular-nums; }
+  .words dt span { display:block; font-size:12px; font-weight:700; letter-spacing:.05em; }
+  .words dd { margin:0; }
+  @media (max-width:600px) { .words div { grid-template-columns:92px 1fr; gap:4px 14px; } .words dd { font-size:16px; } }
+  .words .hold { color:var(--hold); } .words .charge { color:var(--charge); } .words .heat { color:var(--heat); } .words .cal { color:var(--cal); } .words .batt { color:var(--muted); }
   main section { padding:36px 0 8px; }
   h2 { font-size:26px; margin:0 0 14px; }
   h3 { font-size:18px; margin:22px 0 6px; }
@@ -84,15 +99,75 @@
 <body>
 <header>
   <div class="wrap">
-    <img src="images/icon.png" alt="ChargeSurf icon: on a night sky, a glowing sun, an orbit around it and a solar sail at the orbit's end" width="128" height="128">
-    <div>
-      <h1>ChargeSurf: free battery charge limiter for MacBooks on macOS 27</h1>
-      <p>Keep your MacBook Air or MacBook Pro battery between 60-80% (or any range you choose) to reduce battery wear. ChargeSurf holds the charge on adapter power, pauses charging when the battery is hot and lives in your menu bar.</p>
-      <a class="btn primary" href="https://github.com/mirakoz/ChargeSurf#install">Install</a>
-      <a class="btn ghost" href="https://github.com/mirakoz/ChargeSurf/releases">Download</a>
-      <a class="btn ghost" href="https://github.com/mirakoz/ChargeSurf">Source on GitHub</a>
-      <a class="btn ghost" href="vs-aldente-pro.html">vs AlDente Pro</a>
-    </div>
+    <p class="name"><img src="images/icon.png" alt="ChargeSurf icon: on a night sky, a glowing sun, an orbit around it and a solar sail at the orbit's end" width="44" height="44"> ChargeSurf</p>
+    <h1>ChargeSurf: free battery charge limiter for MacBooks on macOS 27</h1>
+    <p class="lead">Keep your MacBook Air or MacBook Pro battery between 60-80% (or any range you choose) to reduce battery wear. ChargeSurf holds the charge on adapter power, pauses charging when the battery is hot and lives in your menu bar.</p>
+    <p><a class="btn primary" href="https://github.com/mirakoz/ChargeSurf#install">Install</a>
+      <a class="btn" href="https://github.com/mirakoz/ChargeSurf/releases">Download</a>
+      <a class="btn" href="https://github.com/mirakoz/ChargeSurf">Source on GitHub</a>
+      <a class="btn" href="vs-aldente-pro.html">vs AlDente Pro</a></p>
+    <figure role="img" aria-label="An example day with a 60-80% range. The battery is held at 80% overnight, drops to 56% on battery in the morning, charges back to 80% with one cooling break, and is held again on the adapter in the evening.">
+<svg class="day wide" viewBox="0 0 880 270" font-size="14" aria-hidden="true">
+<rect class="band" x="43.4" y="66.3" width="830.6" height="43.9"/>
+<path class="grid" d="M43.4 22.4H874.0"/>
+<path class="grid" d="M43.4 242.0H874.0"/>
+<text class="ax" x="35.4" y="27.3" text-anchor="end">100%</text>
+<text class="lim" x="35.4" y="71.2" text-anchor="end">80%</text>
+<text class="lim" x="35.4" y="115.1" text-anchor="end">60%</text>
+<text class="ax" x="35.4" y="246.9" text-anchor="end">0%</text>
+<text class="ax" x="43.4" y="264.4" text-anchor="start">00:00</text>
+<text class="ax" x="181.8" y="264.4" text-anchor="middle">04:00</text>
+<text class="ax" x="320.3" y="264.4" text-anchor="middle">08:00</text>
+<text class="ax" x="458.7" y="264.4" text-anchor="middle">12:00</text>
+<text class="ax" x="597.1" y="264.4" text-anchor="middle">16:00</text>
+<text class="ax" x="735.6" y="264.4" text-anchor="middle">20:00</text>
+<text class="ax" x="874.0" y="264.4" text-anchor="end">24:00</text>
+<path class="ln hold" d="M43.4 66.3L320.3 66.3"/>
+<path class="ln batt" d="M320.3 66.3L476.0 119.0"/>
+<path class="ln charge" d="M476.0 119.0L496.8 92.7"/>
+<path class="ln heat" d="M496.8 92.7L514.1 92.7"/>
+<path class="ln charge" d="M514.1 92.7L538.3 66.3"/>
+<path class="ln hold" d="M538.3 66.3L683.7 66.3"/>
+<path class="ln batt" d="M683.7 66.3L752.9 86.1"/>
+<path class="ln hold" d="M752.9 86.1L874.0 86.1"/>
+<circle class="dot" cx="872.0" cy="86.1" r="5.9"/>
+<text class="lb hold" x="181.8" y="57.9" text-anchor="middle">HOLDING</text>
+<text class="lb batt" x="375.6" y="113.9" text-anchor="end">ON BATTERY</text>
+<text class="lb heat" x="505.4" y="140.0" text-anchor="middle">COOLING</text>
+<text class="lb charge" x="545.2" y="98.3" text-anchor="start">CHARGING</text>
+<text class="lb hold" x="611.0" y="57.9" text-anchor="middle">HOLDING</text>
+<text class="lb hold" x="818.6" y="77.7" text-anchor="middle">HOLDING</text>
+</svg>
+<svg class="day narrow" viewBox="0 0 360 230" font-size="12" aria-hidden="true">
+<rect class="band" x="37.2" y="56.6" width="316.8" height="37.3"/>
+<path class="grid" d="M37.2 19.2H354.0"/>
+<path class="grid" d="M37.2 206.0H354.0"/>
+<text class="ax" x="29.200000000000003" y="23.4" text-anchor="end">100%</text>
+<text class="lim" x="29.200000000000003" y="60.8" text-anchor="end">80%</text>
+<text class="lim" x="29.200000000000003" y="98.1" text-anchor="end">60%</text>
+<text class="ax" x="29.200000000000003" y="210.2" text-anchor="end">0%</text>
+<text class="ax" x="37.2" y="225.2" text-anchor="start">00:00</text>
+<text class="ax" x="116.4" y="225.2" text-anchor="middle">06:00</text>
+<text class="ax" x="195.6" y="225.2" text-anchor="middle">12:00</text>
+<text class="ax" x="274.8" y="225.2" text-anchor="middle">18:00</text>
+<text class="ax" x="354.0" y="225.2" text-anchor="end">24:00</text>
+<path class="ln hold" d="M37.2 56.6L142.8 56.6"/>
+<path class="ln batt" d="M142.8 56.6L202.2 101.4"/>
+<path class="ln charge" d="M202.2 101.4L210.1 79.0"/>
+<path class="ln heat" d="M210.1 79.0L216.7 79.0"/>
+<path class="ln charge" d="M216.7 79.0L226.0 56.6"/>
+<path class="ln hold" d="M226.0 56.6L281.4 56.6"/>
+<path class="ln batt" d="M281.4 56.6L307.8 73.4"/>
+<path class="ln hold" d="M307.8 73.4L354.0 73.4"/>
+<circle class="dot" cx="352.0" cy="73.4" r="5.0"/>
+<text class="lb hold" x="87.4" y="49.4" text-anchor="middle">HOLDING</text>
+<text class="lb batt" x="158.6" y="107.0" text-anchor="end">ON BATTERY</text>
+<text class="lb heat" x="211.4" y="120.6" text-anchor="middle">COOLING</text>
+<text class="lb charge" x="235.2" y="83.8" text-anchor="start">CHARGING</text>
+<text class="lb hold" x="253.7" y="49.4" text-anchor="middle">HOLDING</text>
+</svg>
+      <figcaption>An example day with a 60-80% range: unplugged in the morning, charged only after it fell below 60%, one cooling break, then held on the adapter.</figcaption>
+    </figure>
   </div>
 </header>
 <main class="wrap">
@@ -101,25 +176,38 @@
   </section>
 
   <section>
-    <h2>What it does</h2>
-    <img class="shot" src="images/surfing.gif" alt="How the charge range works: the battery is held on adapter power, charges only below the lower limit, and pauses when it gets hot" width="960" loading="lazy">
+    <h2>What the menu bar says</h2>
+    <dl class="words">
+      <div><dt><span class="hold">HOLDING</span>80%</dt><dd>The Mac runs from the adapter. The battery is neither charged nor drained, and charges again only below the lower limit (default 60%).</dd></div>
+      <div><dt><span class="charge">CHARGING</span>64%</dt><dd>The battery fell below the lower limit, so it charges to the upper limit (default 80%).</dd></div>
+      <div><dt><span class="heat">COOLING</span>68%</dt><dd>Heat protection: the battery reached 35 °C, so charging pauses until it is back at 32 °C. You can change the temperature.</dd></div>
+      <div><dt><span class="cal">TO 100%</span>87%</dt><dd>You asked for a full battery, now or by a set time, once or on the days you pick. The limit comes back by itself at 100%.</dd></div>
+      <div><dt><span class="cal">CALIBRATING</span>93%</dt><dd>macOS 27 sometimes charges to 100% on its own to recalibrate the battery and ignores every limit meanwhile. ChargeSurf cannot stop it. It tells you, and then holds the battery instead of draining it.</dd></div>
+      <div><dt><span class="batt">ON BATTERY</span>71%</dt><dd>Unplugged. ChargeSurf leaves the battery alone and can show the time left.</dd></div>
+    </dl>
+    <p class="small">This is the word style. An icon or a battery shows the same states.</p>
+  </section>
+
+  <section>
+    <h2>Why the sail?</h2>
+    <p>A solar sail travels on light and carries no fuel. While ChargeSurf holds, your Mac does much the same: it runs on the adapter and leaves the battery alone.</p>
+  </section>
+
+  <section>
+    <h2>What else it does</h2>
     <ul>
-      <li><strong>Charge range:</strong> charges only after the battery drops below the lower limit (default 60%), then up to the upper limit (default 80%).</li>
-      <li><strong>Holding:</strong> plugged in, the Mac runs from the adapter and the battery level is held, neither charged nor drained.</li>
-      <li><strong>Heat protection:</strong> pauses charging when the battery reaches 35 °C (adjustable) and resumes at 32 °C.</li>
-      <li><strong>Charge to 100%:</strong> one click before a trip; turns itself off at 100%. Or pick a time and it is full by then, charging as late as it can, once or every day, on weekdays or at weekends.</li>
-      <li><strong>macOS calibration, explained:</strong> macOS 27 sometimes charges to 100% on its own to recalibrate the battery and ignores every charge limit meanwhile. ChargeSurf cannot stop it, but says so in the panel and holds the battery afterwards instead of draining it.</li>
+      <li><strong>History:</strong> the battery's level over the last 24 hours or the week as one line, with how long it was held, charged, cooled or used, the percent charged per day, and achievements that go on for years, such as battery health after 100 cycles or the longest time on one cycle, each with a card to share.</li>
       <li><strong>Temperature and fan history:</strong> the chip, battery and SSD temperature over 24 hours, a week or a month, and when and how fast the fan ran. MacBooks without a fan show nothing about fans.</li>
       <li><strong>Fan control</strong> (experimental, on some Macs): automatic, a speed you choose or full speed, for a set time. If the chip gets hot the fan speeds up by itself, and macOS gets it back when the time is up, when you quit or when the Mac sleeps.</li>
       <li><strong>Stop charging during sleep</strong> (optional): charging pauses where it is while the Mac sleeps on adapter power.</li>
-      <li><strong>Widget and Control Center:</strong> a desktop widget with the charge, mode and charge range, and Control Center switches for charging to 100% and for charge protection.</li>
+      <li><strong>Widget and Control Center:</strong> a desktop widget drawn as a battery scale from 0 to 100%, with the charge, the state and your range on it, and Control Center switches for charging to 100% and for charge protection.</li>
       <li><strong>Low Power Mode:</strong> an optional rule that turns it on at a battery level you choose and off when you plug in; the menu bar icon turns yellow while it is on.</li>
       <li><strong>Notifications:</strong> when macOS starts to calibrate the battery (a charge to 100% that no limit can stop) and, if you like, when the battery is low.</li>
       <li><strong>Setup without Terminal:</strong> the app installs, repairs, updates and uninstalls its background service itself, with macOS's own password prompt.</li>
       <li><strong>Shortcuts and links:</strong> <code>chargesurf://</code> links run ChargeSurf actions from the Shortcuts app or Terminal.</li>
       <li><strong>Menu bar panel and window</strong> (English, Turkish, German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese; the AI-made translations welcome corrections): the panel is made of cards you can add, remove and reorder, with the charge range to drag right there; the window has battery health and cycle count, temperatures, power use, charger (USB-PD) details, what keeps the Mac awake, history and the devices your Mac charges over USB-C, such as an iPhone, iPad or AirPods case. Settings are split into General and Advanced, as in System Settings. The menu bar shows a mode icon or, if you prefer, text.</li>
     </ul>
-    <img class="shot" src="images/states-light.png" alt="The ChargeSurf menu bar panel in four states: holding the charge on adapter power, on battery with time left, charging to the upper limit, and heat protection" width="1100" loading="lazy">
+    <img class="shot" src="images/states-light.png" alt="The ChargeSurf menu bar panel in four states: holding the charge on adapter power, on battery with time left, charging to the upper limit, and a cooling break" width="1100" loading="lazy">
     <img class="shot" src="images/temperature-light.png" alt="The Temperature page on a Mac with a fan and on a Mac without one, and the menu bar panel while its cards are being edited" width="1100" loading="lazy">
   </section>
 
