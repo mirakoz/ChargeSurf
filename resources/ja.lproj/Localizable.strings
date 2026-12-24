@@ -438,3 +438,25 @@
 "on a single charge cycle" = "1回の充放電サイクルで";
 "now %@" = "現在 %@";
 "Next: %@" = "次の目標: %@";
+
+/* 0.7: new versions */
+"ChargeSurf %@ is available" = "ChargeSurf %@ が公開されました";
+"Click to see what's new and how to update." = "クリックすると、新機能とアップデート方法を確認できます。";
+"What's New" = "新機能";
+"Hide" = "非表示";
+"Tell you about new versions?" = "新しいバージョンをお知らせしますか？";
+"ChargeSurf would ask GitHub for the latest version number once a day. It sends nothing about you or your battery." = "ChargeSurf が 1 日 1 回、最新のバージョン番号を GitHub に問い合わせます。あなたやバッテリーに関する情報は送信しません。";
+"Yes, Tell Me" = "はい、知らせる";
+"No Thanks" = "いいえ";
+"Checking…" = "確認中…";
+"You have the latest version." = "最新バージョンです。";
+"Couldn't reach GitHub. ChargeSurf will try again later." = "GitHub に接続できませんでした。後でもう一度試します。";
+"Version %@" = "バージョン %@";
+"Tell me about new versions" = "新しいバージョンを知らせる";
+"Check Now" = "今すぐ確認";
+"Asks GitHub for the latest version number once a day. As with any website, GitHub sees your IP address. Nothing about your Mac or battery is sent, and nothing is installed on its own." = "1 日 1 回、最新のバージョン番号を GitHub に問い合わせます。ほかの Web サイトと同じく、GitHub には IP アドレスが見えます。Mac やバッテリーに関する情報は送信されず、自動でインストールされることもありません。";
+"Update Now" = "今すぐアップデート";
+"Update in Terminal" = "ターミナルでアップデート";
+"Updating…" = "アップデート中…";
+"ChargeSurf is updated" = "ChargeSurf をアップデートしました";
+"The update didn't work. ChargeSurf is unchanged. You can update by hand from the What's New page." = "アップデートできませんでした。ChargeSurf は元のままです。「新機能」のページから手動でアップデートできます。";

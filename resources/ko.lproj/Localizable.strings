@@ -438,3 +438,25 @@
 "on a single charge cycle" = "충전 사이클 단 한 번으로";
 "now %@" = "현재 %@";
 "Next: %@" = "다음: %@";
+
+/* 0.7: new versions */
+"ChargeSurf %@ is available" = "ChargeSurf %@ 버전이 나왔습니다";
+"Click to see what's new and how to update." = "클릭하면 새로운 기능과 업데이트 방법을 볼 수 있습니다.";
+"What's New" = "새로운 기능";
+"Hide" = "가리기";
+"Tell you about new versions?" = "새 버전을 알려 드릴까요?";
+"ChargeSurf would ask GitHub for the latest version number once a day. It sends nothing about you or your battery." = "ChargeSurf가 하루에 한 번 GitHub에 최신 버전 번호를 물어봅니다. 사용자나 배터리에 관한 정보는 보내지 않습니다.";
+"Yes, Tell Me" = "네, 알려 주세요";
+"No Thanks" = "아니요";
+"Checking…" = "확인 중…";
+"You have the latest version." = "최신 버전입니다.";
+"Couldn't reach GitHub. ChargeSurf will try again later." = "GitHub에 연결할 수 없습니다. 나중에 다시 시도합니다.";
+"Version %@" = "버전 %@";
+"Tell me about new versions" = "새 버전 알림 받기";
+"Check Now" = "지금 확인";
+"Asks GitHub for the latest version number once a day. As with any website, GitHub sees your IP address. Nothing about your Mac or battery is sent, and nothing is installed on its own." = "하루에 한 번 GitHub에 최신 버전 번호를 물어봅니다. 다른 웹사이트와 마찬가지로 GitHub는 IP 주소를 볼 수 있습니다. Mac이나 배터리에 관한 정보는 보내지 않으며, 저절로 설치되는 것도 없습니다.";
+"Update Now" = "지금 업데이트";
+"Update in Terminal" = "터미널에서 업데이트";
+"Updating…" = "업데이트 중…";
+"ChargeSurf is updated" = "ChargeSurf가 업데이트되었습니다";
+"The update didn't work. ChargeSurf is unchanged. You can update by hand from the What's New page." = "업데이트하지 못했습니다. ChargeSurf는 그대로입니다. '새로운 기능' 페이지에서 직접 업데이트할 수 있습니다.";

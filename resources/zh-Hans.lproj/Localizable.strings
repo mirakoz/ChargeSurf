@@ -451,3 +451,25 @@
 "on a single charge cycle" = "仅用一次充电循环";
 "now %@" = "现在 %@";
 "Next: %@" = "下一个：%@";
+
+/* 0.7: new versions */
+"ChargeSurf %@ is available" = "ChargeSurf %@ 已发布";
+"Click to see what's new and how to update." = "点按查看新功能和更新方法。";
+"What's New" = "新功能";
+"Hide" = "隐藏";
+"Tell you about new versions?" = "有新版本时通知你？";
+"ChargeSurf would ask GitHub for the latest version number once a day. It sends nothing about you or your battery." = "ChargeSurf 会每天向 GitHub 查询一次最新版本号，不会发送任何关于你或电池的信息。";
+"Yes, Tell Me" = "好，通知我";
+"No Thanks" = "不用了";
+"Checking…" = "正在检查…";
+"You have the latest version." = "已是最新版本。";
+"Couldn't reach GitHub. ChargeSurf will try again later." = "无法连接 GitHub。ChargeSurf 稍后会重试。";
+"Version %@" = "版本 %@";
+"Tell me about new versions" = "有新版本时通知我";
+"Check Now" = "立即检查";
+"Asks GitHub for the latest version number once a day. As with any website, GitHub sees your IP address. Nothing about your Mac or battery is sent, and nothing is installed on its own." = "每天向 GitHub 查询一次最新版本号。与访问任何网站一样，GitHub 会看到你的 IP 地址。不会发送关于 Mac 或电池的信息，也不会自动安装任何内容。";
+"Update Now" = "立即更新";
+"Update in Terminal" = "在终端中更新";
+"Updating…" = "正在更新…";
+"ChargeSurf is updated" = "ChargeSurf 已更新";
+"The update didn't work. ChargeSurf is unchanged. You can update by hand from the What's New page." = "更新未成功，ChargeSurf 保持不变。你可以在“新功能”页面手动更新。";

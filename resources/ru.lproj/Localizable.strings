@@ -438,3 +438,25 @@
 "on a single charge cycle" = "на одном цикле зарядки";
 "now %@" = "сейчас %@";
 "Next: %@" = "Дальше · %@";
+
+/* 0.7: new versions */
+"ChargeSurf %@ is available" = "Доступна версия ChargeSurf %@";
+"Click to see what's new and how to update." = "Нажмите, чтобы узнать, что нового и как обновиться.";
+"What's New" = "Что нового";
+"Hide" = "Скрыть";
+"Tell you about new versions?" = "Сообщать о новых версиях?";
+"ChargeSurf would ask GitHub for the latest version number once a day. It sends nothing about you or your battery." = "Раз в день ChargeSurf будет запрашивать у GitHub номер последней версии. О вас и вашем аккумуляторе ничего не отправляется.";
+"Yes, Tell Me" = "Да, сообщать";
+"No Thanks" = "Нет, спасибо";
+"Checking…" = "Проверка…";
+"You have the latest version." = "У вас последняя версия.";
+"Couldn't reach GitHub. ChargeSurf will try again later." = "Не удалось связаться с GitHub. ChargeSurf повторит попытку позже.";
+"Version %@" = "Версия %@";
+"Tell me about new versions" = "Сообщать о новых версиях";
+"Check Now" = "Проверить сейчас";
+"Asks GitHub for the latest version number once a day. As with any website, GitHub sees your IP address. Nothing about your Mac or battery is sent, and nothing is installed on its own." = "Раз в день запрашивает у GitHub номер последней версии. Как и любой сайт, GitHub видит ваш IP-адрес. О вашем Mac и аккумуляторе ничего не отправляется, и ничего не устанавливается само.";
+"Update Now" = "Обновить";
+"Update in Terminal" = "Обновить в Терминале";
+"Updating…" = "Обновление…";
+"ChargeSurf is updated" = "ChargeSurf обновлён";
+"The update didn't work. ChargeSurf is unchanged. You can update by hand from the What's New page." = "Обновить не удалось. ChargeSurf остался прежним. Можно обновить вручную со страницы «Что нового».";

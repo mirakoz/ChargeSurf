@@ -438,3 +438,25 @@
 "on a single charge cycle" = "avec un seul cycle de charge";
 "now %@" = "maintenant %@";
 "Next: %@" = "Prochain : %@";
+
+/* 0.7: new versions */
+"ChargeSurf %@ is available" = "ChargeSurf %@ est disponible";
+"Click to see what's new and how to update." = "Cliquez pour voir les nouveautés et comment mettre à jour.";
+"What's New" = "Nouveautés";
+"Hide" = "Masquer";
+"Tell you about new versions?" = "Vous prévenir des nouvelles versions ?";
+"ChargeSurf would ask GitHub for the latest version number once a day. It sends nothing about you or your battery." = "ChargeSurf demanderait à GitHub le numéro de la dernière version une fois par jour. Rien n'est envoyé sur vous ou votre batterie.";
+"Yes, Tell Me" = "Oui, me prévenir";
+"No Thanks" = "Non merci";
+"Checking…" = "Vérification…";
+"You have the latest version." = "Vous avez la dernière version.";
+"Couldn't reach GitHub. ChargeSurf will try again later." = "Impossible de joindre GitHub. ChargeSurf réessaiera plus tard.";
+"Version %@" = "Version %@";
+"Tell me about new versions" = "Me prévenir des nouvelles versions";
+"Check Now" = "Vérifier";
+"Asks GitHub for the latest version number once a day. As with any website, GitHub sees your IP address. Nothing about your Mac or battery is sent, and nothing is installed on its own." = "Demande à GitHub le numéro de la dernière version une fois par jour. Comme tout site web, GitHub voit votre adresse IP. Rien n'est envoyé sur votre Mac ou votre batterie, et rien ne s'installe tout seul.";
+"Update Now" = "Mettre à jour";
+"Update in Terminal" = "Mettre à jour (Terminal)";
+"Updating…" = "Mise à jour…";
+"ChargeSurf is updated" = "ChargeSurf est à jour";
+"The update didn't work. ChargeSurf is unchanged. You can update by hand from the What's New page." = "La mise à jour a échoué. ChargeSurf est inchangé. Vous pouvez le mettre à jour à la main depuis la page Nouveautés.";

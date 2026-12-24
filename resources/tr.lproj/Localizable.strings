@@ -456,3 +456,25 @@
 "on a single charge cycle" = "tek şarj döngüsüyle";
 "now %@" = "şu an %@";
 "Next: %@" = "Sırada: %@";
+
+/* 0.7: new versions */
+"ChargeSurf %@ is available" = "ChargeSurf %@ çıktı";
+"Click to see what's new and how to update." = "Yenilikleri ve nasıl güncelleneceğini görmek için tıkla.";
+"What's New" = "Yenilikler";
+"Hide" = "Gizle";
+"Tell you about new versions?" = "Yeni sürümleri haber verelim mi?";
+"ChargeSurf would ask GitHub for the latest version number once a day. It sends nothing about you or your battery." = "ChargeSurf günde bir kez GitHub'a son sürümün numarasını sorar. Senin ya da pilin hakkında hiçbir şey göndermez.";
+"Yes, Tell Me" = "Evet, Haber Ver";
+"No Thanks" = "Hayır";
+"Checking…" = "Kontrol ediliyor…";
+"You have the latest version." = "Son sürümü kullanıyorsun.";
+"Couldn't reach GitHub. ChargeSurf will try again later." = "GitHub'a ulaşılamadı. ChargeSurf daha sonra yeniden dener.";
+"Version %@" = "Sürüm %@";
+"Tell me about new versions" = "Yeni sürümleri haber ver";
+"Check Now" = "Şimdi Kontrol Et";
+"Asks GitHub for the latest version number once a day. As with any website, GitHub sees your IP address. Nothing about your Mac or battery is sent, and nothing is installed on its own." = "Günde bir kez GitHub'a son sürümün numarasını sorar. Her web sitesinde olduğu gibi GitHub IP adresini görür. Mac'in ya da pilin hakkında bir şey gönderilmez, kendiliğinden bir şey de kurulmaz.";
+"Update Now" = "Şimdi Güncelle";
+"Update in Terminal" = "Terminal'de Güncelle";
+"Updating…" = "Güncelleniyor…";
+"ChargeSurf is updated" = "ChargeSurf güncellendi";
+"The update didn't work. ChargeSurf is unchanged. You can update by hand from the What's New page." = "Güncelleme olmadı, ChargeSurf eskisi gibi duruyor. Yenilikler sayfasından elle güncelleyebilirsin.";

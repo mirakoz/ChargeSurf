@@ -4,8 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p build
-VERSION=0.6.1
-BUILD=15
+VERSION=0.7.0
+BUILD=16
 
 echo "== chargesurfd"
 clang -O2 -Wall -Wextra -fno-objc-arc -framework Foundation -framework IOKit \
@@ -21,7 +21,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 clang -O2 -Wall -target arm64-apple-macos15 -c src/smc.c -o build/smc.o      # the app only reads sensors with it
 swiftc -O -parse-as-library -target arm64-apple-macos15 -import-objc-header src/smc.h \
   src/ChargeSurfApp.swift src/ChargeEstimate.swift src/ChargedPercent.swift src/ChargeLine.swift src/HistoryViews.swift src/Achievements.swift src/ThermalHistory.swift src/ThermalSensors.swift \
-  src/ThermalPage.swift src/PanelLayout.swift src/PanelCards.swift src/Shared.swift build/smc.o -framework IOKit -o "$APP/Contents/MacOS/ChargeSurf"
+  src/ThermalPage.swift src/PanelLayout.swift src/PanelCards.swift src/Updates.swift src/Shared.swift build/smc.o -framework IOKit -o "$APP/Contents/MacOS/ChargeSurf"
 cp -R resources/*.lproj "$APP/Contents/Resources/"
 cp resources/ChargeSurf.icns "$APP/Contents/Resources/"   # rebuilt by docs/icon/make-icon.sh
 # The background service and its installer, so the app can set it up, update it or remove it

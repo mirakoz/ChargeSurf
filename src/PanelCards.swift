@@ -324,6 +324,7 @@ struct Panel: View {
             header
             ServiceFix(compact: true)
             PanelAlerts()
+            UpdateNotice()
             VStack(spacing: 8) {
                 ForEach(PanelLayout.rows(shown), id: \.self) { row in
                     HStack(spacing: 8) { ForEach(row) { slot($0) } }

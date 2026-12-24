@@ -114,11 +114,18 @@ enum Pref {
     static let lowBattery = "notify.lowBattery"     // notify on battery at or below this percentage, 0 = off
     static let notifyCalibration = "notify.calibration"       // notify when macOS starts calibrating, on by default
     static let calibrationNotified = "notify.calibrationAt"   // when that was last shown (unix time)
+    static let updateNotice = "update.notify"       // tell about new versions; not set until the user has answered
+    static let updateChecked = "update.checkedAt"   // the last check (unix time)
+    static let updateFailed = "update.failed"       // it got no answer
+    static let updateAvailable = "update.available" // the newer version it found
+    static let updateNotified = "update.notified"   // the last version a notification was shown for
+    static let updateInstalling = "update.installing"   // the version Update Now is putting in place
+    static let updateHidden = "update.hidden"       // the version whose line in the panel was closed
 }
 
 // MARK: - Notifications
 
-/// Notifications: a device is full, the battery is low, macOS calibrates the battery.
+/// Notifications: a device is full, the battery is low, macOS calibrates the battery, a new version is out.
 final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     static let shared = Notifier()
     static var enabled: Bool { UserDefaults.standard.object(forKey: Pref.notifyFull) as? Bool ?? true }
@@ -127,7 +134,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     func setUp() {
         let c = UNUserNotificationCenter.current()
         c.delegate = self
-        if Notifier.enabled || Notifier.calibrationEnabled || UserDefaults.standard.integer(forKey: Pref.lowBattery) > 0 {
+        if Notifier.enabled || Notifier.calibrationEnabled || UserDefaults.standard.bool(forKey: Pref.updateNotice)
+            || UserDefaults.standard.integer(forKey: Pref.lowBattery) > 0 {
             c.requestAuthorization(options: [.alert, .sound]) { _, _ in }
         }
     }
@@ -156,10 +164,43 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "full-\(id)", content: content, trigger: nil))
     }
 
-    // Show the banner even if ChargeSurf's panel happens to be open.
+    /// Information, no sound. A click opens the page of that version.
+    func newVersion(_ version: String) {
+        let content = UNMutableNotificationContent()
+        content.title = L("ChargeSurf %@ is available", version)
+        content.body = L("Click to see what's new and how to update.")
+        content.userInfo = ["version": version]
+        // The button of the notification, under its Options.
+        let button = UNNotificationAction(identifier: "update", title: Updates.usesHomebrew ? L("Update in Terminal") : L("Update Now"))
+        UNUserNotificationCenter.current().setNotificationCategories([
+            UNNotificationCategory(identifier: "update", actions: [button], intentIdentifiers: [])])
+        content.categoryIdentifier = "update"
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "update", content: content, trigger: nil))
+    }
+
+    /// After Update Now, which quits and reopens the app.
+    func updated(_ version: String) {
+        let content = UNMutableNotificationContent()
+        content.title = L("ChargeSurf is updated")
+        content.body = L("Version %@", version)
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "update", content: content, trigger: nil))
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler done: @escaping () -> Void) {
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+           let v = response.notification.request.content.userInfo["version"] as? String, Updates.parts(v) != nil {
+            NSWorkspace.shared.open(Updates.page(v))
+        } else if response.actionIdentifier == "update" {
+            Task { @MainActor in Updates.shared.update() }
+        }
+        done()
+    }
+
+    // Show the banner even if ChargeSurf's panel happens to be open, and keep it in Notification Center.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
-        done([.banner, .sound])
+        done([.banner, .list, .sound])
     }
 }
 
@@ -865,7 +906,7 @@ final class Model: ObservableObject {
         if live { lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
         readBattery()
         readDevices()
-        if live { recordStats(); recordLine(); readThermal(); readFanState(); updateFullBy(); updateWidget(); checkLowBattery(); checkCalibration() }
+        if live { recordStats(); recordLine(); readThermal(); readFanState(); updateFullBy(); updateWidget(); checkLowBattery(); checkCalibration(); Updates.shared.tick() }
         if live, Date().timeIntervalSince1970 - lastBlockersRead > 15 {
             lastBlockersRead = Date().timeIntervalSince1970
             let b = readSleepBlockers()
@@ -2486,6 +2527,7 @@ struct GeneralSettings: View {
             } footer: {
                 Text(L("For iPhone, iPad and AirPods charging from this Mac."))
             }
+            UpdateSettings()
             Section(L("Help")) {
                 Button(L("Setup guide")) { openWindow(id: "onboarding"); NSApp.activate(ignoringOtherApps: true) }
                 Link(L("Project page and bug reports"), destination: URL(string: "https://github.com/mirakoz/ChargeSurf")!)
@@ -3360,6 +3402,7 @@ struct MenuBarLabel: View {
     @AppStorage(Pref.timeOnBattery) private var showTimeOnBattery = true
     @AppStorage(Pref.timeCharging) private var showTimeCharging = false
     @AppStorage(Pref.style) private var style = "icon"
+    @ObservedObject private var updates = Updates.shared
 
     var text: String {
         var parts: [String] = []
@@ -3387,36 +3430,44 @@ struct MenuBarLabel: View {
     }
 
     var body: some View {
+        let new = updates.shown != nil && !previewOnBattery         // a sign for a new version
         Group {
             if style == "text" {
                 let top = previewOnBattery && m.power != .battery && showTimeOnBattery ? Mode.word("battery") : Mode.word(m.state)
                 let bottom = text.isEmpty ? pct(m.shownPercent) : text, low = m.lowPowerMode
-                Image(nsImage: MenuBarImages.image("text|\(top)|\(bottom)|\(low)") { stackedLabel(top: top, bottom: bottom, dot: low ? .systemYellow : nil) })
+                Image(nsImage: MenuBarImages.image("text|\(top)|\(bottom)|\(low)|\(new)") {
+                    let label = stackedLabel(top: top, bottom: bottom, dot: low ? .systemYellow : nil)
+                    return new ? withUpdateSign(label) : label
+                })
             } else if style == "battery" {
                 // The menu bar shows one image and one text: with the mode icon, icon and battery
                 // are drawn into a single image (a second Image would be dropped).
                 HStack(spacing: 4) {
                     let look = batteryLook, percent = m.shownPercent, icon = showIcon ? m.headIcon : nil, low = m.lowPowerMode
-                    let number = showPercent, key = "battery|\(percent)|\(number)|\(m.state)|\(icon ?? "")|\(low)"
+                    let number = showPercent, key = "battery|\(percent)|\(number)|\(m.state)|\(icon ?? "")|\(low)|\(new)"
                     Image(nsImage: MenuBarImages.image(key) {
                         let battery = batteryLabel(percent: percent, number: number, color: look.color, glyph: icon == nil ? look.glyph : nil)
-                        guard let icon, let mark = menuIcon(icon, color: low ? .systemYellow : nil) else { return battery }
-                        return joinedLabel(mark, battery)
+                        guard let icon, let mark = menuIcon(icon, color: low ? .systemYellow : nil) else { return new ? withUpdateSign(battery) : battery }
+                        return new ? withUpdateSign(joinedLabel(mark, battery)) : joinedLabel(mark, battery)
                     })
                     if !text.isEmpty { Text(text).monospacedDigit() }
                 }
             } else {
                 HStack(spacing: 3) {
                     if showIcon || text.isEmpty {
-                        if m.lowPowerMode, let img = coloredSymbol(m.headIcon, .systemYellow) { Image(nsImage: img) }
+                        if new, let mark = menuIcon(m.headIcon, color: m.lowPowerMode ? .systemYellow : nil) {
+                            Image(nsImage: MenuBarImages.image("icon|\(m.headIcon)|\(m.lowPowerMode)|new") { withUpdateSign(mark) })
+                        } else if m.lowPowerMode, let img = coloredSymbol(m.headIcon, .systemYellow) { Image(nsImage: img) }
                         else { symbolImage(m.headIcon, size: 17) }
+                    } else if new {
+                        Image(nsImage: updateSign())
                     }
                     if !text.isEmpty { Text(text).monospacedDigit() }
                 }
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("ChargeSurf, \(Mode.name(m.state)), \(pct(m.shownPercent))")
+        .accessibilityLabel("ChargeSurf, \(Mode.name(m.state)), \(pct(m.shownPercent))" + (updates.shown.map { ", " + L("ChargeSurf %@ is available", $0) } ?? ""))
     }
 }
 
@@ -3501,9 +3552,12 @@ func menuIcon(_ name: String, color: NSColor?) -> NSImage? {
     return img
 }
 
+/// Black or white like the menu bar's own icons; labelColor is a little see-through and looks dim there.
+let menuBarInk = NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .white : .black }
+
 /// Two menu bar images side by side, as one image, centred on a 22 pt tall slot. It stays a
 /// template when both parts are; otherwise the template part is drawn in the menu bar's text
-/// color (labelColor, resolved when the image is drawn, so it is right on light and dark bars).
+/// color (menuBarInk, resolved when the image is drawn, so it is right on light and dark bars).
 func joinedLabel(_ a: NSImage, _ b: NSImage, gap: CGFloat = 4) -> NSImage {
     let h = max(22, a.size.height, b.size.height), w = a.size.width + gap + b.size.width
     let template = a.isTemplate && b.isTemplate
@@ -3512,7 +3566,7 @@ func joinedLabel(_ a: NSImage, _ b: NSImage, gap: CGFloat = 4) -> NSImage {
             let origin = NSPoint(x: x, y: ((h - part.size.height) / 2).rounded())
             if part.isTemplate && !template {
                 let tinted = NSImage(size: part.size, flipped: false) { r in
-                    part.draw(in: r); NSColor.labelColor.set(); r.fill(using: .sourceAtop); return true
+                    part.draw(in: r); menuBarInk.set(); r.fill(using: .sourceAtop); return true
                 }
                 tinted.draw(at: origin, from: .zero, operation: .sourceOver, fraction: 1)
             } else {
@@ -3779,12 +3833,12 @@ struct ChargeSurfApp: App {
     @StateObject private var m = Model(live: !CommandLine.arguments.contains("--preview"))
 
     init() {
-        // --preview out.png [--page main|battery|power|devices|history|temperature|settings|advanced|onboarding|menubar] [--dark] [--demo sailing|charging|topup|heat|calibrating|battery|lowpower|paused|noservice [--no-fan]]: render to PNG and exit.
+        // --preview out.png [--page main|battery|power|devices|history|temperature|settings|advanced|onboarding|menubar] [--dark] [--demo sailing|charging|topup|heat|calibrating|battery|lowpower|paused|noservice [--no-fan]] [--update ask|new|current|failed|updating|updatefailed [--brew]]: render to PNG and exit.
         let args = CommandLine.arguments
-        // --notify-test [calibration]: ask for permission if needed and show a sample notification.
+        // --notify-test [calibration|update]: ask for permission if needed and show a sample notification.
         if args.contains("--notify-test") {
             Notifier.shared.setUp()
-            if args.contains("calibration") { Notifier.shared.calibrating() } else { Notifier.shared.deviceFull("iPhone", id: "test") }
+            if args.contains("calibration") { Notifier.shared.calibrating() } else if args.contains("update") { Notifier.shared.newVersion("0.0.1") } else { Notifier.shared.deviceFull("iPhone", id: "test") }
             RunLoop.main.run(until: Date().addingTimeInterval(4))
             exit(0)
         }
@@ -3795,11 +3849,12 @@ struct ChargeSurfApp: App {
             MainActor.assumeIsolated {
                 let model = Model(live: false)
                 if let d = args.firstIndex(of: "--demo"), d + 1 < args.count { model.applyDemo(args[d + 1]) }
+                if let u = args.firstIndex(of: "--update"), u + 1 < args.count { Updates.shared.demo(args[u + 1]) }
                 if args.contains("--live-devices") { model.loadDevicesNow() }
                 let content: AnyView
                 switch page {
                 case "menubar": content = AnyView(MenuBarLabel().font(.system(size: 13)).padding(.horizontal, 8).padding(.vertical, 3))
-                case "settings": content = AnyView(GeneralSettings().frame(width: 520, height: 560))
+                case "settings": content = AnyView(GeneralSettings().frame(width: 520, height: args.contains("--tall") ? 980 : 560))
                 case "advanced": content = AnyView(AdvancedSettings().frame(width: 520, height: 1180))
                 case "battery", "history", "temperature", "stats", "charge", "overview":
                     model.section = WindowSection.normalized(page)

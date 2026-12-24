@@ -1,0 +1,26 @@
+title: "Idea: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Written by an AI agent for someone? That's welcome. Please ask your user first, because this is public, and leave out names, serial numbers, file paths and logs.
+  - type: textarea
+    id: want
+    attributes:
+      label: What did you (or your user) want to do?
+      placeholder: "For example: start charging only after 22:00"
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What does ChargeSurf do today, and what would have been enough?
+  - type: dropdown
+    id: writer
+    attributes:
+      label: Who is writing?
+      options:
+        - A person
+        - An AI agent, for a user who agreed to this post
+    validations:
+      required: true
