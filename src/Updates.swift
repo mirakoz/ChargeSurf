@@ -254,8 +254,12 @@ enum SelfUpdate {
         posix_spawnattr_init(&attributes)
         defer { posix_spawnattr_destroy(&attributes) }
         posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSID))
-        var arguments: [UnsafeMutablePointer<CChar>?] = ["/bin/bash", helper.path, app, release.path].map { strdup($0) } + [nil]
-        defer { arguments.forEach { free($0) } }
+        // Written out step by step: the Swift 6.2 compiler gives up on this as one expression.
+        let words: [String] = ["/bin/bash", helper.path, app, release.path]
+        var arguments: [UnsafeMutablePointer<CChar>?] = []
+        for word in words { arguments.append(strdup(word)) }
+        arguments.append(nil)
+        defer { for argument in arguments { free(argument) } }
         var pid: pid_t = 0
         return posix_spawn(&pid, "/bin/bash", nil, &attributes, &arguments, environ) == 0
     }

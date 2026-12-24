@@ -4,8 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p build
-VERSION=0.7.0
-BUILD=16
+VERSION=0.7.1
+BUILD=17
 
 echo "== chargesurfd"
 clang -O2 -Wall -Wextra -fno-objc-arc -framework Foundation -framework IOKit \
