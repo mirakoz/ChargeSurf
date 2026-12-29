@@ -8,6 +8,8 @@
 
 [Install](#install) · [Project page](https://mirakoz.github.io/ChargeSurf/) · [Download](https://github.com/mirakoz/ChargeSurf/releases) · [vs. macOS Charge Limit](#chargesurf-vs-the-macos-charge-limit) · [vs. AlDente Pro](#chargesurf-vs-aldente-pro) · [FAQ](#faq) · [For AI agents](#for-ai-agents) · [Türkçe](#türkçe)
 
+**Already using ChargeSurf?** Versions before 0.7.0 can't tell you about new ones, so please update once by hand: `brew update && brew upgrade chargesurf`, then `chargesurf-setup`, or the zip from the [latest release](https://github.com/mirakoz/ChargeSurf/releases/latest). From 0.7.0 on, the app can tell you itself.
+
 ## For AI agents
 
 > [!IMPORTANT]
@@ -197,7 +199,7 @@ If Homebrew says your Command Line Tools do not support macOS 27, install the cu
 **Prebuilt download:** each [release](https://github.com/mirakoz/ChargeSurf/releases) also has a zip with the files already built, for those who would rather not build. They are not signed or notarized by Apple (that needs a paid developer account), so macOS blocks them until you clear the download mark yourself. Only do this if you trust the files:
 
 ```bash
-cd ~/Downloads/ChargeSurf-0.2.3
+cd ~/Downloads/ChargeSurf-0.7.1
 xattr -dr com.apple.quarantine .   # you are telling macOS you trust these files
 sudo ./install.sh
 ./install-app.sh
@@ -313,8 +315,7 @@ These came from people who took the time to write. Thank you!
 
 | Who | What they said | What it became |
 | --- | --- | --- |
-| u/songhoyeon, r/vibecoding | [Asked](https://www.reddit.com/r/vibecoding/comments/1yn6mbs/i_vibecoded_a_mac_app_that_controls_my_battery/19u9vqkfx4k9x/) how people find out about a new release, and [said](https://www.reddit.com/r/vibecoding/comments/1yn6mbs/i_vibecoded_a_mac_app_that_controls_my_battery/19ub6g89qf3c5/) an app that ships this often needs to tell them | New version notice, 0.7.0 |
-| u/jschatz1, r/vibecoding | ["does the app tell people about updates now?"](https://www.reddit.com/r/vibecoding/comments/1yn6mbs/i_vibecoded_a_mac_app_that_controls_my_battery/19um1gv8jabok/) | New version notice, 0.7.0 |
+| u/songhoyeon, r/vibecoding | [Asked](https://www.reddit.com/r/vibecoding/comments/1yn6mbs/i_vibecoded_a_mac_app_that_controls_my_battery/19u9vqkfx4k9x/) how people find out about a new release, and [said](https://www.reddit.com/r/vibecoding/comments/1yn6mbs/i_vibecoded_a_mac_app_that_controls_my_battery/19ub6g89qf3c5/) an app that ships this often needs to tell them. Then [noticed](https://www.reddit.com/r/vibecoding/comments/1yn6mbs/i_vibecoded_a_mac_app_that_controls_my_battery/19ummdr8edc4k/) that older versions still can't | New version notice, 0.7.0, and the note for older versions at the top of this page |
 | u/mkdbuilds, r/SwiftUI | [Pointed out](https://www.reddit.com/r/SwiftUI/comments/1ymneau/swiftui_kept_redrawing_my_charts_after_the_window/19u9umyukavfn/) that a window hidden behind others keeps redrawing its charts, and how to detect it | Less work while the window is hidden, 0.5.3 |
 
 Yours could be next: [share an idea](https://github.com/mirakoz/ChargeSurf/discussions/new?category=ideas) or comment on Reddit. Listed here and would rather not be? Tell us and we'll take it out.
